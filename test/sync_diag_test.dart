@@ -1,9 +1,9 @@
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/lms/sync.dart";
-import "package:sonora/audio/diagnostics.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/core/models.dart";
+import "package:dorynth/lms/sync.dart";
+import "package:dorynth/audio/diagnostics.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/core/models.dart";
 
 void main() {
   group("LMS sync commands", () {
@@ -61,7 +61,7 @@ void main() {
         ),
         audio: const AudioInfo(sampleRate: 44100, format: "FLAC"),
         coreLogs: ["[core:out] set samplerate: 44100"],
-        playerName: "Sonora-UI",
+        playerName: "Dorynth-UI",
         isLms: true,
       );
       expect(diag.score, greaterThanOrEqualTo(85));
@@ -74,7 +74,7 @@ void main() {
         params: const CoreParams(),
         audio: const AudioInfo(sampleRate: 44100),
         coreLogs: const [],
-        playerName: "Sonora-UI",
+        playerName: "Dorynth-UI",
         isLms: false,
       );
       expect(diag.score, lessThan(60));
@@ -86,7 +86,7 @@ void main() {
         params: const CoreParams(allowResample: true, device: "2"),
         audio: const AudioInfo(sampleRate: 44100),
         coreLogs: const [],
-        playerName: "Sonora-UI",
+        playerName: "Dorynth-UI",
         isLms: true,
       );
       final sw = diag.checks.firstWhere((c) => c.label.contains("-a"));

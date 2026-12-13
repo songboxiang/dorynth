@@ -1,15 +1,15 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/squeezelite/core_runner.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/squeezelite/core_runner.dart";
 
 void main() {
   group("CoreRunner 参数构造", () {
     test("默认参数指向 slimproto 3483 并带播放器名", () {
       expect(
         CoreRunner.buildArgs(lmsHost: "192.168.199.2"),
-        equals(["-s", "192.168.199.2:3483", "-n", "Sonora"]),
+        equals(["-s", "192.168.199.2:3483", "-n", "Dorynth"]),
       );
     });
 
@@ -39,8 +39,8 @@ void main() {
     });
 
     test("MAC 由种子稳定生成且保留本地管理位", () {
-      final a = CoreRunner.macFromSeed("sonora:vm");
-      final b = CoreRunner.macFromSeed("sonora:vm");
+      final a = CoreRunner.macFromSeed("dorynth:vm");
+      final b = CoreRunner.macFromSeed("dorynth:vm");
       expect(a, equals(b));
       expect(a.startsWith("02:"), isTrue);
       expect(a.split(":").length, equals(6));
@@ -52,7 +52,7 @@ void main() {
       expect(
         CoreRunner.userCorePath(home: "/tmp/fakehome"),
         equals(
-          "/tmp/fakehome/Library/Application Support/Sonora/Core/squeezelite",
+          "/tmp/fakehome/Library/Application Support/Dorynth/Core/squeezelite",
         ),
       );
     });
@@ -60,15 +60,15 @@ void main() {
     test("从 macOS app bundle 推导 Resources/Core", () {
       expect(
         CoreRunner.bundledCorePath(
-          executable: "/Applications/Sonora.app/Contents/MacOS/sonora",
+          executable: "/Applications/Dorynth.app/Contents/MacOS/dorynth",
           workingDirectory: "/tmp",
         ),
-        equals("/Applications/Sonora.app/Contents/Resources/Core/squeezelite"),
+        equals("/Applications/Dorynth.app/Contents/Resources/Core/squeezelite"),
       );
     });
 
     test("开发态回退到项目 bin/", () {
-      final dir = Directory.systemTemp.createTempSync("sonora_core_probe");
+      final dir = Directory.systemTemp.createTempSync("dorynth_core_probe");
       final bin = Directory("${dir.path}/bin")..createSync(recursive: true);
       File("${bin.path}/squeezelite").writeAsStringSync("stub");
       expect(

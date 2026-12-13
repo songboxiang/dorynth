@@ -2,7 +2,7 @@
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/ui/big_screen.dart";
+import "package:dorynth/ui/big_screen.dart";
 
 class _Harness extends StatefulWidget {
   final ScrollController controller;
@@ -106,7 +106,7 @@ void main() {
 
   testWidgets("大屏展示曲目信息、歌词与控制坞", (tester) async {
     await pumpSubject(tester);
-    expect(find.text("SONORA"), findsOneWidget);
+    expect(find.text("DORYNTH"), findsOneWidget);
     expect(find.text("NOW PLAYING"), findsOneWidget);
     expect(find.text("正在播放"), findsOneWidget);
     expect(find.text("测试曲目"), findsWidgets);

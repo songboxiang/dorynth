@@ -3,10 +3,10 @@
 import "dart:convert";
 import "dart:io";
 
-import "package:sonora/core/services.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/lms/library.dart";
-import "package:sonora/squeezelite/core_runner.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/lms/library.dart";
+import "package:dorynth/squeezelite/core_runner.dart";
 
 Map<String, String> opts(List<String> args) {
   final out = <String, String>{};

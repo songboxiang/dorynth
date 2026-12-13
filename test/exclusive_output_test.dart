@@ -1,8 +1,8 @@
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/audio/diagnostics.dart";
-import "package:sonora/core/models.dart";
-import "package:sonora/core/settings.dart";
+import "package:dorynth/audio/diagnostics.dart";
+import "package:dorynth/core/models.dart";
+import "package:dorynth/core/settings.dart";
 
 void main() {
   test("exclusive output switch maps to -a second field 0", () {
@@ -25,7 +25,7 @@ void main() {
       params: const CoreParams(allowResample: false, device: "2"),
       audio: const AudioInfo(sampleRate: 44100),
       coreLogs: const ["[core:out] set samplerate: 44100"],
-      playerName: "Sonora-UI",
+      playerName: "Dorynth-UI",
       isLms: true,
     );
     final check = diag.checks.firstWhere((c) => c.label.contains("独占输出"));
@@ -41,7 +41,7 @@ void main() {
       params: const CoreParams(allowResample: true),
       audio: const AudioInfo(sampleRate: 44100),
       coreLogs: const [],
-      playerName: "Sonora-UI",
+      playerName: "Dorynth-UI",
       isLms: true,
     );
     final check = diag.checks.firstWhere((c) => c.label.contains("独占输出"));

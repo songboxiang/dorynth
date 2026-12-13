@@ -16,7 +16,7 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     let windowChannel = FlutterMethodChannel(
-      name: "sonora/window",
+      name: "dorynth/window",
       binaryMessenger: flutterViewController.engine.binaryMessenger)
     windowChannel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else { result(nil); return }
@@ -33,7 +33,7 @@ class MainFlutterWindow: NSWindow {
     }
 
     let keyChannel = FlutterMethodChannel(
-      name: "sonora/keys",
+      name: "dorynth/keys",
       binaryMessenger: flutterViewController.engine.binaryMessenger)
     keyChannel.setMethodCallHandler { call, result in
       if call.method == "setEscapeSuppressed" {

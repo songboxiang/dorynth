@@ -1,4 +1,4 @@
-# Sonora v2 架构设计（草案）
+# Dorynth v2 架构设计（草案）
 
 状态：待评审。基于 2026-11-27 对 LMS 9.1.1 的实测，以及对 v1 失败原因的复盘。
 
@@ -103,7 +103,7 @@ disconnected
 
 ## 7. 配置与凭证
 
-沿用旧版 `~/.squeezelite_gui/config.json` 的语义：`lms_host` / `lms_port` / `lms_user` / `lms_pass` / `np_playerid`。v2 首次启动提供"从旧版导入"按钮，避免用户手输。凭证写入 `~/Library/Application Support/Sonora/config.json`，权限 600。不进 git。
+沿用旧版 `~/.squeezelite_gui/config.json` 的语义：`lms_host` / `lms_port` / `lms_user` / `lms_pass` / `np_playerid`。v2 首次启动提供"从旧版导入"按钮，避免用户手输。凭证写入 `~/Library/Application Support/Dorynth/config.json`，权限 600。不进 git。
 
 ## 8. 交付阶段（每阶段可独立验证）
 
@@ -120,9 +120,9 @@ disconnected
 | Q1（已完成） | 播放页新增「当前播放效果」面板：重采样/完美码率直通状态、输出设备、格式/采样率/位深/码率/声道 | LMS 用 `songinfo ... tags:rTIoQ` 读取码率/采样率/位深/格式，`OpenSubsonic` 用歌曲元数据中的 `bitRate/samplingRate/bitDepth/channelCount/suffix`；`flutter analyze` 无问题、`flutter test` 67 项全绿；`dart run tool/probe_audio_fields.dart` 真实服务 PASS：FLAC · 44.1 kHz · 16 bit · 815 kbps VBR |
 | G2（已完成） | 统一服务器管理：连接页列出 LMS + 所有 OpenSubsonic 服务器，支持切换/添加/修改/删除；每台服务器下展示自己的配置；LMS 下直接提供命名、输出设备扫描与命名、完整参数配置；OpenSubsonic 下提供测试连接与状态；曲库页只保留曲库功能并显示当前服务器连接状态 | `AppSettings` 增加 `lmsName`，空凭证路径自动回退到默认凭证文件（修复切到 OpenSubsonic 后曲库为 0）；`flutter analyze` 无问题、`flutter test` 74 项全绿；`dart run tool/probe_server_settings.dart` 真实配置 PASS：Navidrome 0.55.2 可达、61 张专辑 |
 | M5（已完成） | 服务端元数据与层级结构：两端专辑/曲目承载年份、曲风、曲目号、光盘号、时长、播放次数、路径；曲库页「全部/艺术家/流派/年份」索引与下钻；OpenSubsonic `getArtists` / `getGenres` / `getAlbumList2?type=byGenre,byYear` 服务端索引与过滤；LMS `artists` / `genres` 服务端索引，专辑曲风从 `tracks` 回填（album 接口不带 genre） | `lib/core/models.dart` 扩展 `AlbumInfo` / `SongInfo` 并新增 `ArtistInfo` / `GenreInfo` / `LibraryGrouping`；`lib/navidrome/subsonic.dart` + `lib/lms/library.dart` 纯解析；`lib/core/services.dart` 新增四个服务端索引/过滤函数；`flutter analyze` 无问题、`flutter test` 81 项全绿；`dart run tool/probe_library_metadata.dart` 真实服务 PASS：LMS 60 张/105 艺人/12 曲风（本地层级 32 艺人·12 曲风·1 年份），Navidrome 61 张/32 艺人/12 曲风、曲目号/光盘号/路径各 32/32，服务端曲风 Pop → 32 张、年份 2026 → 1 张 |
-| M4（已完成） | release 打包 / adhoc 签名 / zip+dmg 归档 / 安装到 `/Applications` | `bash tool/package.sh` 一条命令：`flutter analyze/test/build --release` → 核心 sha256 校验 → 核心单独 adhoc 签名 → 签名后回写 manifest → `--deep` 签整包 → 去 quarantine → `dist/Sonora-<ver>.zip` + `.dmg` + `SHA256SUMS`；安装版实测首次启动时从 bundle 自动复制核心，播放器 `connected=1` |
-| U1（已完成） | 升级页主体/核心两轨「下载 + 校验」，不自动替换 | `lib/core/updates.dart`：atom 版本/发布说明、SourceForge RSS（版本+md5+filesize+链接）纯解析 + 单测；`verifyAppArchive`（下载 zip → SHA256SUMS 校验 → zip 内含 `Sonora.app/Contents/Info.plist`）、`verifyCoreArchive`（下载 dmg → md5+size → 挂载 → 二进制 sha256）→ `VerifyResult`。UI 新增第 4 个「升级」页签，headless 钩子 `SONORA_AUTO_UPDATE=1` + `SONORA_APP_ZIP`/`SONORA_APP_SUMS`/`SONORA_CORE_VERIFY`。端到端实测：主体 19MB zip（SHA256+结构通过）、核心 2.3MB dmg（md5+size+sha256 通过）；篡改 zip 被 SHA256 拒绝停在 hash 阶段 |
-| U2（已完成） | 主体/核心「替换 + 回滚」：`lib/core/installer.dart` 备份→暂存→同目录 rename 交换→健康检查→失败自动回滚；两轨均支持按备份 ID 手动回滚 | `dart run tool/probe_install.dart` 在临时目录模拟 `/Applications` 与用户核心目录：主体 2.0.18→2.1.0 替换成功、回滚回 2.0.18；核心 dmg 校验→签名→安装后 hash=`244e440d...`，手动回滚恢复原 hash=`46857580...`；模拟健康检查失败时 `rolledBack=true` 且旧二进制 hash 完整恢复。UI 第 4 页签新增「安装替换主体 / 核心」「回滚主体 / 核心」与备份选择器；headless 追加 `SONORA_APP_INSTALL` / `SONORA_CORE_INSTALL` / `SONORA_ROLLBACK` 与假目标路径注入 |
+| M4（已完成） | release 打包 / adhoc 签名 / zip+dmg 归档 / 安装到 `/Applications` | `bash tool/package.sh` 一条命令：`flutter analyze/test/build --release` → 核心 sha256 校验 → 核心单独 adhoc 签名 → 签名后回写 manifest → `--deep` 签整包 → 去 quarantine → `dist/Dorynth-<ver>.zip` + `.dmg` + `SHA256SUMS`；安装版实测首次启动时从 bundle 自动复制核心，播放器 `connected=1` |
+| U1（已完成） | 升级页主体/核心两轨「下载 + 校验」，不自动替换 | `lib/core/updates.dart`：atom 版本/发布说明、SourceForge RSS（版本+md5+filesize+链接）纯解析 + 单测；`verifyAppArchive`（下载 zip → SHA256SUMS 校验 → zip 内含 `Dorynth.app/Contents/Info.plist`）、`verifyCoreArchive`（下载 dmg → md5+size → 挂载 → 二进制 sha256）→ `VerifyResult`。UI 新增第 4 个「升级」页签，headless 钩子 `DORYNTH_AUTO_UPDATE=1` + `DORYNTH_APP_ZIP`/`DORYNTH_APP_SUMS`/`DORYNTH_CORE_VERIFY`。端到端实测：主体 19MB zip（SHA256+结构通过）、核心 2.3MB dmg（md5+size+sha256 通过）；篡改 zip 被 SHA256 拒绝停在 hash 阶段 |
+| U2（已完成） | 主体/核心「替换 + 回滚」：`lib/core/installer.dart` 备份→暂存→同目录 rename 交换→健康检查→失败自动回滚；两轨均支持按备份 ID 手动回滚 | `dart run tool/probe_install.dart` 在临时目录模拟 `/Applications` 与用户核心目录：主体 2.0.18→2.1.0 替换成功、回滚回 2.0.18；核心 dmg 校验→签名→安装后 hash=`244e440d...`，手动回滚恢复原 hash=`46857580...`；模拟健康检查失败时 `rolledBack=true` 且旧二进制 hash 完整恢复。UI 第 4 页签新增「安装替换主体 / 核心」「回滚主体 / 核心」与备份选择器；headless 追加 `DORYNTH_APP_INSTALL` / `DORYNTH_CORE_INSTALL` / `DORYNTH_ROLLBACK` 与假目标路径注入 |
 
 发布版本：与主线延续，v2 重写版首个正式包为 **2.3.0**（`pubspec.yaml` 的 `version: 2.3.0+5`）；`CFBundleShortVersionString=2.1.0`，高于远端 `v2.0.18`。归档输出到 `dist/`（已 gitignore）。
 
@@ -130,9 +130,9 @@ disconnected
 
 注意 P0/M3 依赖一个**真实在线播放器**，但不再依赖人工启动。app/probe 负责把打包核心复制到用户目录并拉起。LMS 的 `players count` 会把已断开的残留条目算进去，因此一律用 `connected == 1` 判定在线；若在线数为 0，按「core 启动日志 → LMS 凭证 → 音频设备」顺序诊断。
 
-升级轨数据来源约束：`github.com/songboxiang/sonora` 只有 tag 没有正式 GitHub Release，Releases API 返回 404，`releases.atom` 只给版本号与 tag 链接、没有 asset 地址。因此主体下载 URL 由升级页手动填写（配合 `SHA256SUMS` 地址），校验逻辑不假设任何固定下载地址；远端确实发布 asset 后可直接填入。核心轨相反，SourceForge RSS 自带 md5/filesize/下载链接，全自动。两轨下载校验后可直接替换，见 U2。连接与曲库配置见 L1。
+升级轨数据来源约束：`github.com/songboxiang/dorynth` 只有 tag 没有正式 GitHub Release，Releases API 返回 404，`releases.atom` 只给版本号与 tag 链接、没有 asset 地址。因此主体下载 URL 由升级页手动填写（配合 `SHA256SUMS` 地址），校验逻辑不假设任何固定下载地址；远端确实发布 asset 后可直接填入。核心轨相反，SourceForge RSS 自带 md5/filesize/下载链接，全自动。两轨下载校验后可直接替换，见 U2。连接与曲库配置见 L1。
 
-macOS 本地网络权限：app 已声明 `NSLocalNetworkUsageDescription` 并使用独立 bundle id `com.songboxiang.sonora.v2`。首次手动打开时若系统询问“是否允许访问本地网络”，必须点允许，否则 LMS/Navidrome 连接会以 `No route to host` 失败。SSH 下的无界面进程没有授权界面，因此该场景的验证以命令行探针和 root 授权进程为准。
+macOS 本地网络权限：app 已声明 `NSLocalNetworkUsageDescription` 并使用独立 bundle id `com.songboxiang.dorynth.v2`。首次手动打开时若系统询问“是否允许访问本地网络”，必须点允许，否则 LMS/Navidrome 连接会以 `No route to host` 失败。SSH 下的无界面进程没有授权界面，因此该场景的验证以命令行探针和 root 授权进程为准。
 
 构建约束：Xcode 27 不再接受 10.15 部署目标。`Runner.xcodeproj` 与 `macos/Podfile`（含 `post_install` 强制覆盖所有 Pod target）都设为 12.0；否则新增 `just_audio` / `audio_session` 后 CocoaPods 生成的工程会因为 10.15 而构建失败。
 
@@ -174,7 +174,7 @@ external_player / client_stream，播放页按模式走不同路径；这一条�
 
 - **缓存内容**：仅专辑/曲目/艺人/流派的元数据 JSON（`AlbumInfo` 等 `toJson`）。
   封面与音频一律不进缓存，仍走 Flutter 图片缓存与 HTTP 流。
-- **位置与键**：`~/Library/Caches/Sonora/metadata/v1.json`；键含服务器 id
+- **位置与键**：`~/Library/Caches/Dorynth/metadata/v1.json`；键含服务器 id
   （`nav:<serverId>:...`）或 LMS 标记（`lms:albums:<coverMode>`），切服务器不会串数据。
 - **新鲜期**：15 分钟内命中缓存直接渲染，不发网络请求；超时则先展示缓存
   （stale-while-revalidate），后台拉取成功后覆盖。

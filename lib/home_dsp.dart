@@ -3,7 +3,7 @@ part of "main.dart";
 // Audio quality / DSP page plus the full-screen spectrum view.
 // Kept in a part so main.dart stays below the split threshold.
 
-extension _SonoraHomeDspMethods on _SonoraHomeState {
+extension _DorynthHomeDspMethods on _DorynthHomeState {
   /// The settings screen is a pushed route that rebuilds from _settingsRevision.
   /// setState() alone only rebuilds the home route underneath it, so audio
   /// controls must bump the revision to repaint immediately.
@@ -20,14 +20,14 @@ extension _SonoraHomeDspMethods on _SonoraHomeState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(tr("音质与 DSP"), style: SonoraType.displayOf(17)),
+              Text(tr("音质与 DSP"), style: DorynthType.displayOf(17)),
               SizedBox(height: 6),
               Text(
                 tr("输出设备、采样率、均衡器与频谱集中在这里；服务器页只负责连接与曲库。"),
-                style: TextStyle(fontSize: 12, color: SonoraColors.text3),
+                style: TextStyle(fontSize: 12, color: DorynthColors.text3),
               ),
               Divider(height: 24),
-              Text("LMS · squeezelite", style: SonoraType.displayOf(14)),
+              Text("LMS · squeezelite", style: DorynthType.displayOf(14)),
               SizedBox(height: 6),
               _statusRow(tr("核心状态"), _coreStatus),
               _statusRow(
@@ -47,7 +47,7 @@ extension _SonoraHomeDspMethods on _SonoraHomeState {
                 ),
               ],
               Divider(height: 24),
-              Text("Navidrome · SoLoud", style: SonoraType.displayOf(14)),
+              Text("Navidrome · SoLoud", style: DorynthType.displayOf(14)),
               SizedBox(height: 6),
               ..._navAudioSettingsWidgets(),
               Align(
@@ -61,7 +61,7 @@ extension _SonoraHomeDspMethods on _SonoraHomeState {
               Divider(height: 24),
               Text(
                 tr("频谱取自旁路 16-bit 副本，只用于可视化；不能做 bit-perfect 或 SRC 诊断。"),
-                style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+                style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
               const SizedBox(height: 8),
             ],
@@ -128,8 +128,8 @@ class _SpectrumPage extends StatelessWidget {
     final spectrumHeight = available > 260 ? available : 260.0;
     return Scaffold(
       appBar: AppBar(
-        leading: sonoraBackLeading(),
-        title: Text(tr("实时频谱"), style: SonoraType.displayOf(17)),
+        leading: dorynthBackLeading(),
+        title: Text(tr("实时频谱"), style: DorynthType.displayOf(17)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -142,7 +142,7 @@ class _SpectrumPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: SonoraColors.surface,
+                color: DorynthColors.surface,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: ValueListenableBuilder<List<double>>(
@@ -159,7 +159,7 @@ class _SpectrumPage extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: SonoraColors.text3,
+                              color: DorynthColors.text3,
                             ),
                           ),
                         )
@@ -175,7 +175,7 @@ class _SpectrumPage extends StatelessWidget {
             SizedBox(height: 12),
             Text(
               tr("琥珀曲线是频响包络，底部刻度为近似频率（40 Hz–20 kHz 对数轴）。LMS 走 squeezelite -v 旁路共享内存；Navidrome 走 SoLoud FFT，两者都是 16-bit 可视化副本，不影响音频输出与码率直通。"),
-              style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+              style: TextStyle(fontSize: 11, color: DorynthColors.text3),
             ),
           ],
         ),
@@ -200,7 +200,7 @@ class _SpectrumInfoRow extends StatelessWidget {
             width: 76,
             child: Text(
               "$label：",
-              style: const TextStyle(fontSize: 11, color: SonoraColors.text3),
+              style: const TextStyle(fontSize: 11, color: DorynthColors.text3),
             ),
           ),
           Expanded(
@@ -208,7 +208,7 @@ class _SpectrumInfoRow extends StatelessWidget {
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: SonoraColors.text2),
+              style: const TextStyle(fontSize: 11, color: DorynthColors.text2),
             ),
           ),
         ],

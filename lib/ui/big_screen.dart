@@ -6,7 +6,7 @@ import "package:flutter/services.dart";
 import "../core/lyrics.dart";
 import "../core/l10n.dart";
 
-import "sonora_theme.dart";
+import "dorynth_theme.dart";
 
 /// lyric rows use a fixed extent so the active line can be centred without
 /// measuring every row during status polling.
@@ -218,7 +218,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
       builder: (context, focus, _) {
         return Stack(
           children: <Widget>[
-            SonoraBackdrop(cover: widget.cover),
+            DorynthBackdrop(cover: widget.cover),
             if (focus)
               _focusAtmosphere()
             else
@@ -351,7 +351,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             ],
           ),
           child: widget.cover == null
-              ? Icon(Icons.album, size: side * 0.4, color: SonoraColors.text3)
+              ? Icon(Icons.album, size: side * 0.4, color: DorynthColors.text3)
               : Image(
                   image: widget.cover!,
                   width: side,
@@ -360,7 +360,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   errorBuilder: (_, __, ___) => Icon(
                     Icons.album,
                     size: side * 0.4,
-                    color: SonoraColors.text3,
+                    color: DorynthColors.text3,
                   ),
                 ),
         ),
@@ -383,13 +383,13 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
           style: TextStyle(
             fontSize: 11,
             letterSpacing: 1.4,
-            color: SonoraColors.text3,
+            color: DorynthColors.text3,
           ),
         ),
         SizedBox(width: 8),
         IconButton(
           key: Key("focus-exit"),
-          icon: Icon(Icons.close, size: 18, color: SonoraColors.text2),
+          icon: Icon(Icons.close, size: 18, color: DorynthColors.text2),
           tooltip: tr("退出专注模式"),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 36, height: 36),
@@ -437,7 +437,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 4,
-                  color: SonoraColors.primary,
+                  color: DorynthColors.primary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -470,7 +470,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   fontSize: 16,
                   letterSpacing: 1,
                   height: 1.4,
-                  color: SonoraColors.text2,
+                  color: DorynthColors.text2,
                 ),
               ),
               const SizedBox(height: 32),
@@ -481,7 +481,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     Container(
                       width: 2,
                       height: 58,
-                      color: SonoraColors.primary,
+                      color: DorynthColors.primary,
                     ),
                     const SizedBox(width: 16),
                     ConstrainedBox(
@@ -494,7 +494,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                           fontSize: 22,
                           height: 1.5,
                           letterSpacing: 0.4,
-                          color: SonoraColors.primary,
+                          color: DorynthColors.primary,
                         ),
                       ),
                     ),
@@ -506,7 +506,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   style: const TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.8,
-                    color: SonoraColors.gold,
+                    color: DorynthColors.gold,
                   ),
                 ),
             ],
@@ -528,7 +528,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 3.2,
-                  color: SonoraColors.primary,
+                  color: DorynthColors.primary,
                 ),
               ),
             ],
@@ -546,11 +546,11 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 mainAxisSize: MainAxisSize.min,
                 children: const <Widget>[
                   Text(
-                    "SONORA  /  FOCUS SESSION",
+                    "DORYNTH  /  FOCUS SESSION",
                     style: TextStyle(
                       fontSize: 11,
                       letterSpacing: 5,
-                      color: SonoraColors.text3,
+                      color: DorynthColors.text3,
                     ),
                   ),
                   SizedBox(width: 16),
@@ -584,7 +584,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     widget.positionText,
                     style: const TextStyle(
                       fontSize: 11,
-                      color: SonoraColors.text2,
+                      color: DorynthColors.text2,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -594,7 +594,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     widget.durationText,
                     style: TextStyle(
                       fontSize: 11,
-                      color: SonoraColors.text2,
+                      color: DorynthColors.text2,
                     ),
                   ),
                   SizedBox(width: 24),
@@ -612,7 +612,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             style: TextStyle(
               fontSize: 11,
               letterSpacing: 1.4,
-              color: SonoraColors.text3,
+              color: DorynthColors.text3,
             ),
           ),
         ),
@@ -643,7 +643,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 3.4,
-                  color: SonoraColors.primary,
+                  color: DorynthColors.primary,
                 ),
               ),
               Spacer(),
@@ -683,7 +683,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   style: const TextStyle(
                     fontSize: 13,
                     letterSpacing: 0.6,
-                    color: SonoraColors.text2,
+                    color: DorynthColors.text2,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -696,7 +696,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     style: const TextStyle(
                       fontSize: 18,
                       height: 1.5,
-                      color: SonoraColors.primary,
+                      color: DorynthColors.primary,
                     ),
                   ),
               ],
@@ -714,14 +714,14 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 children: <Widget>[
                   Text(
                     widget.positionText,
-                    style: const TextStyle(fontSize: 11, color: SonoraColors.text2),
+                    style: const TextStyle(fontSize: 11, color: DorynthColors.text2),
                   ),
                   SizedBox(width: 10),
                   Expanded(child: widget.progress),
                   SizedBox(width: 10),
                   Text(
                     widget.durationText,
-                    style: TextStyle(fontSize: 11, color: SonoraColors.text2),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                   ),
                 ],
               ),
@@ -733,7 +733,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 1.4,
-                  color: SonoraColors.text3,
+                  color: DorynthColors.text3,
                 ),
               ),
             ],
@@ -755,12 +755,12 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             const SizedBox(width: 20),
           const SizedBox(width: 10),
           const Text(
-            "SONORA",
+            "DORYNTH",
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               letterSpacing: 5,
-              color: SonoraColors.primary,
+              color: DorynthColors.primary,
             ),
           ),
           SizedBox(width: 12),
@@ -769,7 +769,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             style: TextStyle(
               fontSize: 11,
               letterSpacing: 2.4,
-              color: SonoraColors.text3,
+              color: DorynthColors.text3,
             ),
           ),
           Spacer(),
@@ -813,7 +813,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
         icon: Icon(
           toggle.icon,
           size: 19,
-          color: toggle.active ? SonoraColors.primary : SonoraColors.text2,
+          color: toggle.active ? DorynthColors.primary : DorynthColors.text2,
         ),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 36, height: 36),
@@ -891,7 +891,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             style: TextStyle(
               fontSize: 12,
               letterSpacing: 6,
-              color: SonoraColors.text3,
+              color: DorynthColors.text3,
             ),
           ),
         if (!compact) const SizedBox(height: 18),
@@ -922,7 +922,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 ? Icon(
                     Icons.album,
                     size: side * 0.4,
-                    color: SonoraColors.text3,
+                    color: DorynthColors.text3,
                   )
                 : Image(
                     image: widget.cover!,
@@ -932,7 +932,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     errorBuilder: (_, __, ___) => Icon(
                       Icons.album,
                       size: side * 0.4,
-                      color: SonoraColors.text3,
+                      color: DorynthColors.text3,
                     ),
                   ),
           ),
@@ -969,7 +969,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
               fontSize: compact ? 13 : 16,
               letterSpacing: 0.3,
               height: 1.4,
-              color: SonoraColors.text2,
+              color: DorynthColors.text2,
             ),
           ),
         ),
@@ -988,7 +988,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
               style: const TextStyle(
                 fontSize: 11,
                 letterSpacing: 0.6,
-                color: SonoraColors.primary,
+                color: DorynthColors.primary,
               ),
             ),
           ),
@@ -1016,7 +1016,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                       width: 3,
                       height: active ? 28 : 0,
                       decoration: BoxDecoration(
-                        color: SonoraColors.primary,
+                        color: DorynthColors.primary,
                         borderRadius: BorderRadius.circular(2),
                         boxShadow: active
                             ? const <BoxShadow>[
@@ -1040,10 +1040,10 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                           fontWeight:
                               active ? FontWeight.w700 : FontWeight.normal,
                           color: active
-                              ? SonoraColors.primary
+                              ? DorynthColors.primary
                               : future
-                                  ? SonoraColors.text3
-                                  : SonoraColors.text2,
+                                  ? DorynthColors.text3
+                                  : DorynthColors.text2,
                         ),
                       ),
                     ),
@@ -1059,14 +1059,14 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 Icon(
                   widget.lyricsVisible ? Icons.music_note : Icons.lyrics,
                   size: 32,
-                  color: SonoraColors.text3,
+                  color: DorynthColors.text3,
                 ),
                 SizedBox(height: 10),
                 Text(
                   widget.lyricsVisible ? tr("纯音乐 / 暂无歌词") : tr("歌词已隐藏"),
                   style: const TextStyle(
                     fontSize: 13,
-                    color: SonoraColors.text3,
+                    color: DorynthColors.text3,
                   ),
                 ),
               ],
@@ -1086,7 +1086,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     style: TextStyle(
                       fontSize: 12,
                       letterSpacing: 3.4,
-                      color: SonoraColors.text2,
+                      color: DorynthColors.text2,
                     ),
                   ),
                   const Spacer(),
@@ -1097,7 +1097,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                         fontSize: 11,
                         letterSpacing: 2.4,
                         fontWeight: FontWeight.w700,
-                        color: SonoraColors.gold,
+                        color: DorynthColors.gold,
                       ),
                     ),
                 ],
@@ -1129,7 +1129,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
   }
 
   Widget _panelCard(BigScreenPanel panel) {
-    return SonoraGlassPanel(
+    return DorynthGlassPanel(
       radius: 18,
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -1140,10 +1140,10 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             style: const TextStyle(
               fontSize: 11,
               letterSpacing: 2.6,
-              color: SonoraColors.primary,
+              color: DorynthColors.primary,
             ),
           ),
-          const Divider(color: SonoraColors.line, height: 12),
+          const Divider(color: DorynthColors.line, height: 12),
           Expanded(child: panel.child),
         ],
       ),
@@ -1218,7 +1218,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                             widget.positionText,
                             style: const TextStyle(
                               fontSize: 11,
-                              color: SonoraColors.text2,
+                              color: DorynthColors.text2,
                             ),
                           ),
                           const Spacer(),
@@ -1226,7 +1226,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                             widget.durationText,
                             style: const TextStyle(
                               fontSize: 11,
-                              color: SonoraColors.text2,
+                              color: DorynthColors.text2,
                             ),
                           ),
                         ],
@@ -1277,7 +1277,7 @@ class _NowPlayingPulse extends AnimatedWidget {
         width: 3,
         height: height,
         decoration: BoxDecoration(
-          color: SonoraColors.primary,
+          color: DorynthColors.primary,
           borderRadius: BorderRadius.circular(2),
         ),
       );

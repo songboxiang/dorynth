@@ -1,6 +1,6 @@
 // 歌词自动滚动的居中/边界计算（纯函数，避免依赖真实播放轮询）。
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/lyrics.dart";
+import "package:dorynth/core/lyrics.dart";
 
 void main() {
   test("内容不足一屏时保持顶部", () {

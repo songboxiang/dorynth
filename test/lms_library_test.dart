@@ -1,9 +1,9 @@
 import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/models.dart";
-import "package:sonora/lms/library.dart";
-import "package:sonora/lms/protocol.dart";
+import "package:dorynth/core/models.dart";
+import "package:dorynth/lms/library.dart";
+import "package:dorynth/lms/protocol.dart";
 
 Map<String, dynamic> j(String s) => jsonDecode(s) as Map<String, dynamic>;
 

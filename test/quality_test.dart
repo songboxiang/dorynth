@@ -1,8 +1,8 @@
 import "dart:typed_data";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/audio/quality.dart";
-import "package:sonora/core/models.dart";
+import "package:dorynth/audio/quality.dart";
+import "package:dorynth/core/models.dart";
 
 void main() {
   group("Navidrome output quality", () {

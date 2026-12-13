@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonora/core/models.dart';
-import 'package:sonora/lms/library.dart';
-import 'package:sonora/lms/protocol.dart';
+import 'package:dorynth/core/models.dart';
+import 'package:dorynth/lms/library.dart';
+import 'package:dorynth/lms/protocol.dart';
 
 void main() {
   group('LMS repeat mapping stays consistent', () {

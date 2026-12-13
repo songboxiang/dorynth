@@ -1,11 +1,11 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/l10n.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/l10n/en.dart";
-import "package:sonora/l10n/ja.dart";
-import "package:sonora/l10n/ko.dart";
+import "package:dorynth/core/l10n.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/l10n/en.dart";
+import "package:dorynth/l10n/ja.dart";
+import "package:dorynth/l10n/ko.dart";
 
 void main() {
   tearDown(() {

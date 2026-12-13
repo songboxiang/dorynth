@@ -1,8 +1,8 @@
 // Manual headless check for on-demand metadata scraping (network required).
 import "dart:io";
 
-import "package:sonora/core/scraper.dart";
-import "package:sonora/core/services.dart";
+import "package:dorynth/core/scraper.dart";
+import "package:dorynth/core/services.dart";
 
 Future<void> main() async {
   final data = await scrapeMetadata(

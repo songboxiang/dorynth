@@ -1,7 +1,7 @@
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/core/models.dart";
-import "package:sonora/navidrome/playback.dart";
+import "package:dorynth/core/models.dart";
+import "package:dorynth/navidrome/playback.dart";
 
 void main() {
   group("NavidromeQueue.nextIndex", () {

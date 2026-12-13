@@ -1,3 +1,7 @@
+## 3.0.0+75 (待发布)
+
+- **品牌全量改名**：Sonora → Dorynth。涵盖应用显示名、bundle id（`com.songboxiang.dorynth.v2`）、产物名 `Dorynth.app`、数据与缓存目录、更新检查 URL 与 release 资产名、GitHub 仓库、Dart 包名与全部 import、i18n 文案与文档。竞品引用与本地项目目录名保持不变。
+
 ## 2.16.19+74 (待发布)
 
 - **两端频谱口径统一**：Navidrome 的 SoLoud FFT 改为与 LMS 旁路相同的 2048 点 Blackman 窗、-60..-12 dB 等效显示跨度，并关闭原生二次平滑；LMS 读取节奏从 50 ms 调整到与 SoLoud 相同的约 12 ms。此前 LMS 用更长的窗、更窄的 dB 区间和更慢的采样节奏，导致柱高、活跃度与金色帽落速明显不同。
@@ -121,7 +125,7 @@ LMS 实时频谱可视化：squeezelite `-v` 旁路读取，不碰码率直通�
 本版本汇总 2.15.8 以来的全部改动（2.15.8 / 2.15.9 / 2.16.0 未单独发布 Release）。
 
 - **原生「语言」标签**：设置页原「通用」改名为「语言」，移到「帮助」之前；英/日/韩对应 Language / 言語 / 언어，切换即时生效。
-- **修复元数据同步失败**：真机日志显示服务器连接正常（61 张专辑），失败根因是 SQLite 数据库放在属主为 root 的 `~/Library/Caches/Sonora`，应用无写入权限（code 14）。镜像库已迁到应用自有的 `~/Library/Application Support/Sonora/LibraryMirror/`，生产路径写入验证通过。
+- **修复元数据同步失败**：真机日志显示服务器连接正常（61 张专辑），失败根因是 SQLite 数据库放在属主为 root 的 `~/Library/Caches/Dorynth`，应用无写入权限（code 14）。镜像库已迁到应用自有的 `~/Library/Application Support/Dorynth/LibraryMirror/`，生产路径写入验证通过。
 - **同步错误可见**：强制同步现在显示真实原因（凭证不完整 / 服务器不可达 / 曲库为空 / 本地数据库写入失败 / 曲库加载失败），不再一律提示「检查服务器连接」。
 - **独占输出 P0（2.15.8）**：服务器设置新增正向「独占输出（LMS · 码率直通）」开关（对应 `-a <延迟>:0`），状态显示与一键「验证输出链路」诊断；报告明确区分码率直通与 Audirvana 式设备独占，不误导用户。
 - **本地曲库镜像（2.15.9）**：新增 sqflite_common_ffi 数据底座，按服务器保存专辑/曲目/艺人/流派快照；服务器扫描 token 未变时零网络请求直接本地命中，离线可浏览；缓存页显示占用、上次同步时间与强制同步/分级清理入口。
@@ -135,7 +139,7 @@ LMS 实时频谱可视化：squeezelite `-v` 旁路读取，不碰码率直通�
 
 ## 2.15.7+53 (2026-12-02)
 - 发版更新闭环：升级页「重新检查版本」现在显示检查状态与时间戳，并自动按 GitHub Release tag 构造 zip/SHA256SUMS 地址（不再手填）；新增 `tool/publish_release.sh` 一键打 tag、建 Release、上传资产并本地归档，支持 `--dry-run`。已补发 v2.15.6 Release。
-- 代码拆分：把 `_SonoraHomeState` 中四组内聚方法（升级/服务器/缓存/播放控制，共约 1680 行）拆到 `home_upgrade.dart`、`home_server.dart`、`home_cache.dart`、`home_transport.dart` 四个 part 文件，main.dart 从 7785 行降到 6138 行；调用点与行为完全不变，新增结构守卫测试。
+- 代码拆分：把 `_DorynthHomeState` 中四组内聚方法（升级/服务器/缓存/播放控制，共约 1680 行）拆到 `home_upgrade.dart`、`home_server.dart`、`home_cache.dart`、`home_transport.dart` 四个 part 文件，main.dart 从 7785 行降到 6138 行；调用点与行为完全不变，新增结构守卫测试。
 - 开源/商业隔离：新增 `lib/pro/contracts.dart` 抽象契约与注册表，闭源实现放 `pro/`（gitignore 排除），核心零引用闭源码；依赖协议盘点全部 MIT/BSD，闭源商用无障碍；新增隔离守卫测试。详见 `docs/OPEN_SOURCE_ISOLATION.md`。
 - 独占输出方案：产出 `docs/EXCLUSIVE_OUTPUT_PLAN.md`——LMS/squeezelite 轨已近 bit-perfect，Navidrome/SoLoud 轨受系统混音限制；给出分平台（macOS/Windows/iOS）与分期（P0~P3）落地路径，不改播放核心。
 - 回归：analyze 零问题，212 项测试全部通过。
@@ -163,7 +167,7 @@ LMS 实时频谱可视化：squeezelite `-v` 旁路读取，不碰码率直通�
 ## 2.15.2+48
 
 - **专辑详情改为固定头部 + 独立滚动曲目列表**：点开专辑后，返回栏、封面/名称/艺人、专辑与艺人简介、刮削入口保持固定不动；只有下方「曲目 N 首」列表上下滚动，长列表浏览时专辑信息不再被卷走。固定头部自身带最大高度约束，简介过长时只在头部内部滚动，不会挤占曲目区。
-- **大屏外围控件自动隐藏**：播放大屏静止 5 秒后，顶部 SONORA/NOW PLAYING 与按钮、右侧面板标题、底部进度条与播放控制全部淡出，只留封面与歌词；移动鼠标（或任意指针活动）立即恢复。淡出控件同时忽略点击，避免误触。
+- **大屏外围控件自动隐藏**：播放大屏静止 5 秒后，顶部 DORYNTH/NOW PLAYING 与按钮、右侧面板标题、底部进度条与播放控制全部淡出，只留封面与歌词；移动鼠标（或任意指针活动）立即恢复。淡出控件同时忽略点击，避免误触。
 - **歌词融入背景**：大屏歌词区去掉原来的玻璃卡片边框与底色，歌词文字直接落在氛围背景上，视觉更统一、更专注。
 - 新增自动隐藏行为回归测试；analyze 零问题、185 项测试全部通过。
 
@@ -218,7 +222,7 @@ LMS 实时频谱可视化：squeezelite `-v` 旁路读取，不碰码率直通�
 
 - 修复 LMS 模式从 OpenSubsonic 切换后播放自建歌单不切歌的问题：播放路径原来以可变的 `_source` 判断后端，切换服务器后它仍是 `navidrome`，导致播放模式被发往错误后端、LMS 停留在单曲循环。现改为按持久化的 `activeLibrary` 判断并在播放前确保 source/连接状态一致。
 - 修复 Navidrome 拖进度条到底后歌曲仍挂在结尾的问题：本地副本就绪前不再用不精确的网络流 seek（实测局域网缓存约 0.3 MB/s、单曲约 90 秒），改为继续等待本地文件（上限 120 秒）；拖到接近结尾时主动推进下一首，不再依赖可能被 AVPlayer 吞掉的 completion 事件。
-- 新增会话日志落盘：运行日志同步写入 `~/Library/Application Support/Sonora/Diagnostics/session.log`，便于复现问题后直接取证。
+- 新增会话日志落盘：运行日志同步写入 `~/Library/Application Support/Dorynth/Diagnostics/session.log`，便于复现问题后直接取证。
 
 真机诊断结论（本版验证）：LMS 服务端 `playlistcontrol cmd:load track_id:a,b`、`playlist jump +1`、repeat=2 列表循环均正常，seek 到结尾后 5 秒内自动从第 1 首推进到第 2 首；因此问题在客户端状态而非服务端。Navidrome 慢速网络下的 HTTP 流 seek 无法精确定位，必须依赖本地缓存。
 

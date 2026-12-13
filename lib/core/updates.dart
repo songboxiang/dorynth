@@ -104,8 +104,8 @@ String? parseReleaseTag(String xml) {
 /// Canonical GitHub release asset URLs, matching tool/package.sh filenames.
 ({String zip, String sums}) appUrlsForTag(String tag) {
   final clean = tag.trim().replaceFirst(RegExp(r"^v"), "");
-  final base = "https://github.com/songboxiang/sonora/releases/download/$tag";
-  return (zip: "$base/Sonora-$clean.zip", sums: "$base/SHA256SUMS");
+  final base = "https://github.com/songboxiang/dorynth/releases/download/$tag";
+  return (zip: "$base/Dorynth-$clean.zip", sums: "$base/SHA256SUMS");
 }
 
 /// Compares versions numerically, ignoring a leading `v` and `+build`.
@@ -286,7 +286,7 @@ Future<String> downloadToFile(
 
 String updateCacheDir(String track, String version) {
   final home = Platform.environment["HOME"] ?? "";
-  return "$home/Library/Caches/Sonora/updates/$track/$version";
+  return "$home/Library/Caches/Dorynth/updates/$track/$version";
 }
 
 /// Verifies a downloaded app zip against its SHA256SUMS sidecar.
@@ -303,7 +303,7 @@ Future<VerifyResult> verifyAppArchive({
   try {
     final zipPath = await downloadToFile(
       zipUrl,
-      "$dir/download/Sonora.zip",
+      "$dir/download/Dorynth.zip",
       onLog: onLog,
     );
     String sha;
@@ -354,20 +354,20 @@ Future<VerifyResult> verifyAppArchive({
       );
     }
 
-    // Structural sanity: a Sonora.app bundle with an Info.plist must be inside.
+    // Structural sanity: a Dorynth.app bundle with an Info.plist must be inside.
     final listed = await Process.run("unzip", ["-l", zipPath]);
     final listing = listed.stdout.toString();
     if (listed.exitCode != 0 ||
-        !RegExp(r"Sonora\.app/Contents/Info\.plist").hasMatch(listing)) {
+        !RegExp(r"Dorynth\.app/Contents/Info\.plist").hasMatch(listing)) {
       return VerifyResult(
         ok: false,
         stage: "structure",
         path: zipPath,
         sha256: sha,
-        detail: "zip 内缺少 Sonora.app/Contents/Info.plist",
+        detail: "zip 内缺少 Dorynth.app/Contents/Info.plist",
       );
     }
-    onLog?.call("结构校验通过：含 Sonora.app/Contents/Info.plist");
+    onLog?.call("结构校验通过：含 Dorynth.app/Contents/Info.plist");
     return VerifyResult(
       ok: true,
       stage: "verified",

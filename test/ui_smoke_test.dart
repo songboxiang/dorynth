@@ -5,37 +5,37 @@ import "dart:io";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/metadata_cache.dart";
-import "package:sonora/core/lyric_cache.dart";
-import "package:sonora/core/library_db.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/main.dart";
-import "package:sonora/navidrome/cache.dart";
+import "package:dorynth/core/metadata_cache.dart";
+import "package:dorynth/core/lyric_cache.dart";
+import "package:dorynth/core/library_db.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/main.dart";
+import "package:dorynth/navidrome/cache.dart";
 
 void main() {
   late Directory testHome;
 
   setUp(() {
-    sonoraAutoRestore = false;
-    testHome = Directory.systemTemp.createTempSync("sonora-ui-test");
-    sonoraSettingsPathOverride = "${testHome.path}/settings.json";
-    sonoraCachePathOverride = "${testHome.path}/metadata.json";
-    sonoraAudioCachePathOverride = "${testHome.path}/audio";
-    sonoraLyricCachePathOverride = "${testHome.path}/lyrics.json";
-    sonoraLibraryDbPathOverride = "${testHome.path}/library.sqlite";
+    dorynthAutoRestore = false;
+    testHome = Directory.systemTemp.createTempSync("dorynth-ui-test");
+    dorynthSettingsPathOverride = "${testHome.path}/settings.json";
+    dorynthCachePathOverride = "${testHome.path}/metadata.json";
+    dorynthAudioCachePathOverride = "${testHome.path}/audio";
+    dorynthLyricCachePathOverride = "${testHome.path}/lyrics.json";
+    dorynthLibraryDbPathOverride = "${testHome.path}/library.sqlite";
   });
 
   tearDown(() {
-    sonoraSettingsPathOverride = null;
-    sonoraCachePathOverride = null;
-    sonoraAudioCachePathOverride = null;
-    sonoraLyricCachePathOverride = null;
-    sonoraLibraryDbPathOverride = null;
+    dorynthSettingsPathOverride = null;
+    dorynthCachePathOverride = null;
+    dorynthAudioCachePathOverride = null;
+    dorynthLyricCachePathOverride = null;
+    dorynthLibraryDbPathOverride = null;
     if (testHome.existsSync()) testHome.deleteSync(recursive: true);
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(const SonoraApp());
+    await tester.pumpWidget(const DorynthApp());
     await tester.pumpAndSettle(const Duration(seconds: 2));
   }
 
@@ -46,7 +46,7 @@ void main() {
 
   testWidgets("主页只有曲库，播放器从底部封面进入", (tester) async {
     await pumpApp(tester);
-    expect(find.text("SONORA"), findsOneWidget);
+    expect(find.text("DORYNTH"), findsOneWidget);
     expect(find.text("播放"), findsNothing);
     expect(find.byTooltip("打开播放器"), findsOneWidget);
     expect(find.byTooltip("播放队列"), findsWidgets);
@@ -108,7 +108,7 @@ void main() {
     ]) {
       expect(find.text(label), findsWidgets);
     }
-    expect(find.textContaining("© 2026 Sonora"), findsOneWidget);
+    expect(find.textContaining("© 2026 Dorynth"), findsOneWidget);
     await tester.tap(find.text("帮助").last);
     await tester.pumpAndSettle();
     expect(find.text("使用手册"), findsOneWidget);
@@ -198,7 +198,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel("sonora/window"),
+      const MethodChannel("dorynth/window"),
       (call) async => null,
     );
     await pumpApp(tester);
@@ -337,7 +337,7 @@ void main() {
         },
       ],
     );
-    File(sonoraSettingsPathOverride!)
+    File(dorynthSettingsPathOverride!)
         .writeAsStringSync(jsonEncode(settings.toJson()));
   }
 

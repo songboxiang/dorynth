@@ -1,15 +1,15 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/library_db.dart";
-import "package:sonora/core/models.dart";
+import "package:dorynth/core/library_db.dart";
+import "package:dorynth/core/models.dart";
 
 void main() {
   late Directory dir;
   late LibraryDb db;
 
   setUp(() async {
-    dir = Directory.systemTemp.createTempSync("sonora_library_db_test_");
+    dir = Directory.systemTemp.createTempSync("dorynth_library_db_test_");
     db = LibraryDb(path: "${dir.path}/library.sqlite");
   });
 
@@ -30,7 +30,7 @@ void main() {
       };
 
   test("production mirror path lives in app-owned Application Support", () {
-    expect(libraryDb.path, contains("Application Support/Sonora"));
+    expect(libraryDb.path, contains("Application Support/Dorynth"));
     expect(libraryDb.path, isNot(contains("/Caches/")));
   });
 

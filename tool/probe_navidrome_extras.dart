@@ -4,8 +4,8 @@
 import "dart:convert";
 import "dart:io";
 
-import "package:sonora/core/services.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 Map<String, String> opts(List<String> args) {
   final out = <String, String>{};

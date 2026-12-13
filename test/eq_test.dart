@@ -1,5 +1,5 @@
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/audio/eq.dart";
+import "package:dorynth/audio/eq.dart";
 
 void main() {
   group("参数均衡器数值换算", () {

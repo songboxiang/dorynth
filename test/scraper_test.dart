@@ -1,7 +1,7 @@
 import "dart:convert";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/scraper.dart";
+import "package:dorynth/core/scraper.dart";
 
 Map<String, dynamic> j(String raw) => jsonDecode(raw) as Map<String, dynamic>;
 

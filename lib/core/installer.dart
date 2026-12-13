@@ -114,7 +114,7 @@ class InstallResult {
 
 String updateSupportDir({String? home}) {
   final h = home ?? Platform.environment["HOME"] ?? "";
-  return "$h/Library/Application Support/Sonora";
+  return "$h/Library/Application Support/Dorynth";
 }
 
 String backupRootFor(UpdateTrack track, {String? home}) =>
@@ -164,7 +164,7 @@ String _homeOf(String? home) => home ?? Platform.environment["HOME"] ?? "";
 ///
 /// 设计约束：
 /// - 只接受已经通过 [VerifyResult] 校验的产物；安装前再核一次 hash。
-/// - 旧版先复制到 `~/Library/Application Support/Sonora/Backups/<track>/<id>`，
+/// - 旧版先复制到 `~/Library/Application Support/Dorynth/Backups/<track>/<id>`，
 ///   再用同目录 rename 做交换；任何失败都会尝试自动恢复。
 /// - 目标路径可注入，方便在假目录里做无 GUI、无特权端到端验证。
 class UpdateInstaller {
@@ -177,9 +177,9 @@ class UpdateInstaller {
     this.verifySignature = true,
     this.healthcheckOverride,
   }) : home = _homeOf(home),
-       appTarget = appTarget ?? "/Applications/Sonora.app",
+       appTarget = appTarget ?? "/Applications/Dorynth.app",
        coreTarget = coreTarget ?? CoreRunner.userCorePath(home: _homeOf(home)),
-       cacheDir = "${_homeOf(home)}/Library/Caches/Sonora/updates";
+       cacheDir = "${_homeOf(home)}/Library/Caches/Dorynth/updates";
 
   final String home;
   final String appTarget;
@@ -401,8 +401,8 @@ class UpdateInstaller {
     final stage = "$cacheDir/app/stage/$id";
     final backupDir = backupDirFor(UpdateTrack.app, id, home: home);
     final parent = Directory(appTarget).parent.path;
-    final newPath = "$parent/.Sonora.app.new-$id";
-    final oldPath = "$parent/.Sonora.app.old-$id";
+    final newPath = "$parent/.Dorynth.app.new-$id";
+    final oldPath = "$parent/.Dorynth.app.old-$id";
     var backupId = "";
     var swapped = false;
     var restored = false;
@@ -434,10 +434,10 @@ class UpdateInstaller {
       ], log: "解压主体到暂存 $stage");
       if (unzip.exitCode != 0) return fail("staged", "解压失败");
 
-      final stagedApp = "$stage/Sonora.app";
+      final stagedApp = "$stage/Dorynth.app";
       final stagedPlist = File("$stagedApp/Contents/Info.plist");
       if (!stagedPlist.existsSync()) {
-        return fail("staged", "zip 内缺少 Sonora.app/Contents/Info.plist");
+        return fail("staged", "zip 内缺少 Dorynth.app/Contents/Info.plist");
       }
       final stagedVersion = parseInfoPlistVersion(
         stagedPlist.readAsStringSync(),
@@ -465,7 +465,7 @@ class UpdateInstaller {
               File("$appTarget/Contents/Info.plist").readAsStringSync(),
             ) ??
             "unknown";
-        backupPath = "$backupDir/Sonora.app";
+        backupPath = "$backupDir/Dorynth.app";
         if (!await _copy(appTarget, backupPath)) {
           return fail("backed_up", "备份旧主体失败：$appTarget");
         }
@@ -791,7 +791,7 @@ class UpdateInstaller {
   Future<InstallResult> _rollbackApp(BackupRecord rec) async {
     final suffix = BackupRecord.stamp(DateTime.now());
     final parent = Directory(appTarget).parent.path;
-    final oldPath = "$parent/.Sonora.app.rb-$suffix";
+    final oldPath = "$parent/.Dorynth.app.rb-$suffix";
     var swapped = false;
     var restored = false;
     try {

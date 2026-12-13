@@ -1,14 +1,14 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 void main() {
   test("收藏列表 JSON 往返保留歌曲与音源", () async {
-    final dir = Directory.systemTemp.createTempSync("sonora-fav-test");
+    final dir = Directory.systemTemp.createTempSync("dorynth-fav-test");
     final path = "${dir.path}/settings.json";
-    sonoraSettingsPathOverride = path;
+    dorynthSettingsPathOverride = path;
     try {
       final settings = AppSettings();
       settings.favorites = <dynamic>[
@@ -43,7 +43,7 @@ void main() {
       expect(song["track"], 5);
       expect(song["year"], 1994);
     } finally {
-      sonoraSettingsPathOverride = null;
+      dorynthSettingsPathOverride = null;
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     }
   });

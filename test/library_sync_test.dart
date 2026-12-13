@@ -1,7 +1,7 @@
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/library_db.dart";
-import "package:sonora/core/library_sync.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/core/library_db.dart";
+import "package:dorynth/core/library_sync.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 void main() {
   NavidromeScanStatus remote({

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// Visual language: a listening room. Warm near-black surfaces, one amber
 /// accent (the lamp of a hi-fi VU meter), serif display titles, hairline
 /// rules. No teal glow, no mint outlines, no glass borders on every card.
-class SonoraColors {
+class DorynthColors {
   static const background = Color(0xFF0F0E0C);
   static const surface = Color(0xFF161411);
   static const surface2 = Color(0xFF1F1C18);
@@ -21,12 +21,12 @@ class SonoraColors {
 
 /// Type scale. Nothing in the product goes below 11px; display titles use the
 /// macOS system serif so long CJK album names read as editorial, not as a form.
-class SonoraType {
+class DorynthType {
   static const String displayFamily = "Songti SC";
   static const TextStyle display = TextStyle(
     fontFamily: displayFamily,
     fontWeight: FontWeight.w600,
-    color: SonoraColors.text,
+    color: DorynthColors.text,
     height: 1.15,
     letterSpacing: -0.2,
   );
@@ -34,69 +34,69 @@ class SonoraType {
   static const TextStyle wordmark = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: SonoraColors.text,
+    color: DorynthColors.text,
     letterSpacing: 2.4,
   );
   static const TextStyle section = TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    color: SonoraColors.text3,
+    color: DorynthColors.text3,
     letterSpacing: 1.6,
   );
   static const TextStyle caption = TextStyle(
     fontSize: 11,
-    color: SonoraColors.text3,
+    color: DorynthColors.text3,
     letterSpacing: 0.2,
   );
-  static const TextStyle meta = TextStyle(fontSize: 12, color: SonoraColors.text2);
+  static const TextStyle meta = TextStyle(fontSize: 12, color: DorynthColors.text2);
   static const TextStyle body = TextStyle(
     fontSize: 13,
-    color: SonoraColors.text,
+    color: DorynthColors.text,
     height: 1.45,
   );
 }
 
 /// AppBar leading pushed clear of the macOS traffic lights, which sit in the
 /// same corner and otherwise swallow clicks meant for the back button.
-Widget sonoraBackLeading() =>
+Widget dorynthBackLeading() =>
     const Align(alignment: Alignment.centerRight, child: BackButton());
 
-ThemeData sonoraTheme() {
+ThemeData dorynthTheme() {
   final scheme = ColorScheme.dark(
-    primary: SonoraColors.primary,
-    onPrimary: SonoraColors.background,
-    secondary: SonoraColors.gold,
-    surface: SonoraColors.surface,
-    onSurface: SonoraColors.text,
+    primary: DorynthColors.primary,
+    onPrimary: DorynthColors.background,
+    secondary: DorynthColors.gold,
+    surface: DorynthColors.surface,
+    onSurface: DorynthColors.text,
   );
   return ThemeData(
     colorScheme: scheme,
-    scaffoldBackgroundColor: SonoraColors.background,
-    cardColor: SonoraColors.surface,
-    canvasColor: SonoraColors.background,
-    primaryColor: SonoraColors.primary,
-    hintColor: SonoraColors.text3,
-    dividerColor: SonoraColors.line,
+    scaffoldBackgroundColor: DorynthColors.background,
+    cardColor: DorynthColors.surface,
+    canvasColor: DorynthColors.background,
+    primaryColor: DorynthColors.primary,
+    hintColor: DorynthColors.text3,
+    dividerColor: DorynthColors.line,
     splashFactory: InkSparkle.splashFactory,
     appBarTheme: const AppBarTheme(
-      backgroundColor: SonoraColors.background,
-      foregroundColor: SonoraColors.text,
+      backgroundColor: DorynthColors.background,
+      foregroundColor: DorynthColors.text,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
     ),
     tabBarTheme: const TabBarThemeData(
-      labelColor: SonoraColors.primary,
-      unselectedLabelColor: SonoraColors.text3,
-      indicatorColor: SonoraColors.primary,
-      dividerColor: SonoraColors.line,
+      labelColor: DorynthColors.primary,
+      unselectedLabelColor: DorynthColors.text3,
+      indicatorColor: DorynthColors.primary,
+      dividerColor: DorynthColors.line,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: SonoraColors.surface2,
-      selectedColor: SonoraColors.primary,
-      disabledColor: SonoraColors.surface2,
-      labelStyle: const TextStyle(color: SonoraColors.text2, fontSize: 12),
+      backgroundColor: DorynthColors.surface2,
+      selectedColor: DorynthColors.primary,
+      disabledColor: DorynthColors.surface2,
+      labelStyle: const TextStyle(color: DorynthColors.text2, fontSize: 12),
       secondaryLabelStyle: TextStyle(
-        color: SonoraColors.background,
+        color: DorynthColors.background,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
@@ -106,30 +106,30 @@ ThemeData sonoraTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: SonoraColors.surface2,
+      fillColor: DorynthColors.surface2,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: SonoraColors.line),
+        borderSide: const BorderSide(color: DorynthColors.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: SonoraColors.line),
+        borderSide: const BorderSide(color: DorynthColors.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: SonoraColors.primary, width: 1.2),
+        borderSide: const BorderSide(color: DorynthColors.primary, width: 1.2),
       ),
     ),
     textTheme: const TextTheme(
-      bodyMedium: TextStyle(color: SonoraColors.text),
-      bodySmall: TextStyle(color: SonoraColors.text2),
-      titleMedium: TextStyle(color: SonoraColors.text),
-      titleLarge: TextStyle(color: SonoraColors.text),
+      bodyMedium: TextStyle(color: DorynthColors.text),
+      bodySmall: TextStyle(color: DorynthColors.text2),
+      titleMedium: TextStyle(color: DorynthColors.text),
+      titleLarge: TextStyle(color: DorynthColors.text),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: SonoraColors.primary,
-      inactiveTrackColor: SonoraColors.line,
-      thumbColor: SonoraColors.primary,
+      activeTrackColor: DorynthColors.primary,
+      inactiveTrackColor: DorynthColors.line,
+      thumbColor: DorynthColors.primary,
       thumbShape: const RoundSliderThumbShape(
         enabledThumbRadius: 5,
         elevation: 0,
@@ -137,7 +137,7 @@ ThemeData sonoraTheme() {
       ),
       trackHeight: 3,
       overlayColor: const Color(0x26E3A45A),
-      valueIndicatorColor: SonoraColors.primaryDark,
+      valueIndicatorColor: DorynthColors.primaryDark,
     ),
   );
 }
@@ -145,9 +145,9 @@ ThemeData sonoraTheme() {
 /// Blurred album art behind the player. The blur is isolated in a
 /// RepaintBoundary: status polling rebuilds the player several times a second
 /// but must not re-run the 70px blur each time.
-class SonoraBackdrop extends StatelessWidget {
+class DorynthBackdrop extends StatelessWidget {
   final ImageProvider? cover;
-  const SonoraBackdrop({super.key, this.cover});
+  const DorynthBackdrop({super.key, this.cover});
 
   @override
   Widget build(BuildContext context) {
@@ -184,11 +184,11 @@ class SonoraBackdrop extends StatelessWidget {
 }
 
 /// A quiet surface: warm dark fill, a white hairline and a soft floor shadow.
-class SonoraGlassPanel extends StatelessWidget {
+class DorynthGlassPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
-  const SonoraGlassPanel({
+  const DorynthGlassPanel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(12),
@@ -200,7 +200,7 @@ class SonoraGlassPanel extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: SonoraColors.panel,
+        color: DorynthColors.panel,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: const Color(0x14FFFFFF), width: 0.8),
         boxShadow: const <BoxShadow>[
@@ -215,13 +215,13 @@ class SonoraGlassPanel extends StatelessWidget {
 /// Album tile: the cover is the card. No box around it — just a deep shadow
 /// that lifts on hover, the title underneath in two lines, artist in muted
 /// grey. Hovering reveals a small play affordance in the corner.
-class SonoraAlbumCard extends StatefulWidget {
+class DorynthAlbumCard extends StatefulWidget {
   final String title;
   final String subtitle;
   final ImageProvider? cover;
   final bool selected;
   final VoidCallback onTap;
-  const SonoraAlbumCard({
+  const DorynthAlbumCard({
     super.key,
     required this.title,
     required this.subtitle,
@@ -231,10 +231,10 @@ class SonoraAlbumCard extends StatefulWidget {
   });
 
   @override
-  State<SonoraAlbumCard> createState() => _SonoraAlbumCardState();
+  State<DorynthAlbumCard> createState() => _DorynthAlbumCardState();
 }
 
-class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
+class _DorynthAlbumCardState extends State<DorynthAlbumCard> {
   bool _hover = false;
 
   @override
@@ -271,7 +271,7 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: <Widget>[
-                        const ColoredBox(color: SonoraColors.surface2),
+                        const ColoredBox(color: DorynthColors.surface2),
                         if (cover != null)
                           Image(
                             image: cover,
@@ -279,18 +279,18 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
                             gaplessPlayback: true,
                             errorBuilder: (_, __, ___) => const Icon(
                               Icons.album,
-                              color: SonoraColors.text3,
+                              color: DorynthColors.text3,
                               size: 36,
                             ),
                           )
                         else
-                          const Icon(Icons.album, color: SonoraColors.text3, size: 36),
+                          const Icon(Icons.album, color: DorynthColors.text3, size: 36),
                         if (widget.selected)
                           DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: SonoraColors.primary,
+                                color: DorynthColors.primary,
                                 width: 2,
                               ),
                             ),
@@ -304,11 +304,11 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
                               duration: const Duration(milliseconds: 160),
                               child: const CircleAvatar(
                                 radius: 18,
-                                backgroundColor: SonoraColors.primary,
+                                backgroundColor: DorynthColors.primary,
                                 child: Icon(
                                   Icons.play_arrow,
                                   size: 20,
-                                  color: SonoraColors.background,
+                                  color: DorynthColors.background,
                                 ),
                               ),
                             ),
@@ -327,7 +327,7 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   height: 1.3,
-                  color: SonoraColors.text,
+                  color: DorynthColors.text,
                 ),
               ),
               const SizedBox(height: 2),
@@ -335,7 +335,7 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
                 widget.subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: SonoraColors.text2),
+                style: const TextStyle(fontSize: 12, color: DorynthColors.text2),
               ),
             ],
           ),
@@ -347,13 +347,13 @@ class _SonoraAlbumCardState extends State<SonoraAlbumCard> {
 
 /// Round transport button. The prominent control is the only filled amber
 /// element on screen; the others are near-invisible until hovered.
-class SonoraRoundButton extends StatefulWidget {
+class DorynthRoundButton extends StatefulWidget {
   final IconData icon;
   final String? tooltip;
   final VoidCallback? onPressed;
   final bool prominent;
   final double size;
-  const SonoraRoundButton({
+  const DorynthRoundButton({
     super.key,
     required this.icon,
     this.tooltip,
@@ -363,10 +363,10 @@ class SonoraRoundButton extends StatefulWidget {
   });
 
   @override
-  State<SonoraRoundButton> createState() => _SonoraRoundButtonState();
+  State<DorynthRoundButton> createState() => _DorynthRoundButtonState();
 }
 
-class _SonoraRoundButtonState extends State<SonoraRoundButton> {
+class _DorynthRoundButtonState extends State<DorynthRoundButton> {
   bool _hover = false;
 
   @override
@@ -385,7 +385,7 @@ class _SonoraRoundButtonState extends State<SonoraRoundButton> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: prominent
-                  ? SonoraColors.primary
+                  ? DorynthColors.primary
                   : Color(_hover ? 0x24FFFFFF : 0x14FFFFFF),
               border: prominent
                   ? Border.all(color: const Color(0x33FFFFFF), width: 0.8)
@@ -405,7 +405,7 @@ class _SonoraRoundButtonState extends State<SonoraRoundButton> {
             child: IconButton(
               icon: Icon(
                 widget.icon,
-                color: prominent ? SonoraColors.background : SonoraColors.text,
+                color: prominent ? DorynthColors.background : DorynthColors.text,
               ),
               iconSize: prominent ? widget.size * 0.52 : widget.size * 0.46,
               onPressed: widget.onPressed,

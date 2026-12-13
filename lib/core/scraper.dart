@@ -189,7 +189,7 @@ Future<String?> _fetchText(String url) async {
         .timeout(const Duration(seconds: 8));
     req.headers.set(
       "user-agent",
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Sonora/2.10 "
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Dorynth/2.10 "
       "(metadata lookup)",
     );
     req.headers.set("accept-language", "zh-CN,zh;q=0.9,en;q=0.8");

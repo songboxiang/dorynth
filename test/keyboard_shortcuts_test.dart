@@ -2,7 +2,7 @@
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/ui/keyboard_shortcuts.dart";
+import "package:dorynth/ui/keyboard_shortcuts.dart";
 
 class _Harness extends StatelessWidget {
   final List<String> log;
@@ -12,7 +12,7 @@ class _Harness extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      home: SonoraShortcuts(
+      home: DorynthShortcuts(
         onTogglePlay: () => log.add("play"),
         onSkip: (delta) => log.add("skip:$delta"),
         onEscape: () => log.add("escape"),
@@ -47,7 +47,7 @@ void main() {
       MethodCall(method, args),
     );
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      "sonora/keys",
+      "dorynth/keys",
       message,
       (_) {},
     );

@@ -1,7 +1,7 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/pro/contracts.dart";
+import "package:dorynth/pro/contracts.dart";
 
 class _StubLicense implements LicenseProvider {
   const _StubLicense({this.active = false, this.allowed = const <ProFeature>{}});
@@ -88,7 +88,7 @@ void main() {
         reason: "${file.path} imports a private Pro implementation",
       );
       expect(
-        text.contains("package:sonora/pro/impl/"),
+        text.contains("package:dorynth/pro/impl/"),
         isFalse,
         reason: "${file.path} imports a private Pro implementation",
       );

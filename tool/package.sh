@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sonora v2 — release 打包脚本
+# Dorynth v2 — release 打包脚本
 # 流程：analyze/test → release build → 核心校验 → adhoc 签名 → 去 quarantine →
-#       staging 改名 Sonora.app → zip + dmg + SHA256SUMS
+#       staging 改名 Dorynth.app → zip + dmg + SHA256SUMS
 # 用法：bash tool/package.sh [--no-build]
 #   --no-build  跳过 analyze/test/build，仅对现有 Release 产物重新签名归档（调试用）
 set -euo pipefail
@@ -15,10 +15,10 @@ for a in "$@"; do [ "$a" = "--no-build" ] && SKIP_BUILD=1; done
 
 VERSION="$(python3 -c 'import re,pathlib; m=re.search(r"^version:\s*([0-9.]+)\+(\d+)", pathlib.Path("pubspec.yaml").read_text(), re.M); print(m.group(1))')"
 BUILD_NUM="$(python3 -c 'import re,pathlib; m=re.search(r"^version:\s*([0-9.]+)\+(\d+)", pathlib.Path("pubspec.yaml").read_text(), re.M); print(m.group(2))')"
-APP_IN="build/macos/Build/Products/Release/sonora.app"
+APP_IN="build/macos/Build/Products/Release/dorynth.app"
 DIST="$ROOT/dist"
 STAGE="$DIST/stage"
-APP_OUT="$STAGE/Sonora.app"
+APP_OUT="$STAGE/Dorynth.app"
 
 step() { echo; echo "=== $1 ==="; }
 fail() { echo "FAILED: $1" >&2; exit 1; }
@@ -46,7 +46,7 @@ echo "expect=$EXPECT"
 CORE_VER="$("$CORE_IN" -t 2>&1 | head -3 | tr '\n' ' ')"
 echo "core -t: $CORE_VER"
 
-step "3/7 staging 改名 Sonora.app"
+step "3/7 staging 改名 Dorynth.app"
 rm -rf "$DIST"
 mkdir -p "$STAGE"
 cp -R "$APP_IN" "$APP_OUT"
@@ -101,12 +101,12 @@ echo "version=$BUNDLE_VER build=$BUILD_NUM bundle=$BUNDLE_ID"
 [ "$BUNDLE_VER" = "$VERSION" ] || fail "版本号不一致：$BUNDLE_VER != $VERSION"
 
 step "7/7 生成归档 zip + dmg + SHA256SUMS"
-ZIP="$DIST/Sonora-$VERSION.zip"
-DMG="$DIST/Sonora-$VERSION.dmg"
+ZIP="$DIST/Dorynth-$VERSION.zip"
+DMG="$DIST/Dorynth-$VERSION.dmg"
 ditto -c -k --keepParent "$APP_OUT" "$ZIP" || fail "zip 失败"
-hdiutil create -volname "Sonora $VERSION" -srcfolder "$APP_OUT" -ov -format UDZO "$DMG" >/dev/null || fail "dmg 失败"
+hdiutil create -volname "Dorynth $VERSION" -srcfolder "$APP_OUT" -ov -format UDZO "$DMG" >/dev/null || fail "dmg 失败"
 xattr -d com.apple.quarantine "$ZIP" "$DMG" 2>/dev/null || true
-( cd "$DIST" && shasum -a 256 "Sonora-$VERSION.zip" "Sonora-$VERSION.dmg" > SHA256SUMS )
+( cd "$DIST" && shasum -a 256 "Dorynth-$VERSION.zip" "Dorynth-$VERSION.dmg" > SHA256SUMS )
 cat "$DIST/SHA256SUMS"
 
 echo

@@ -13,7 +13,7 @@ bool cacheHasRoom({
 }
 
 /// Test-only override so widget tests never touch the developer's real cache.
-String? sonoraAudioCachePathOverride;
+String? dorynthAudioCachePathOverride;
 
 /// Statistics returned by [NavidromeCache.stats].
 class CacheStats {
@@ -39,9 +39,9 @@ class NavidromeCache {
   }) : directory =
             directory ??
             Directory(
-              sonoraAudioCachePathOverride ??
+              dorynthAudioCachePathOverride ??
                   "${Platform.environment["HOME"] ?? ""}"
-                  "/Library/Application Support/Sonora/AudioCache",
+                  "/Library/Application Support/Dorynth/AudioCache",
             );
 
   /// 512 MB ≈ 17 FLAC tracks at ~30 MB each: a full listening session.

@@ -83,7 +83,7 @@ PlayMode? parseLmsPlayMode(Map<String, dynamic> root) {
 }
 
 /// UI slider is linear 0..100; LMS mixer volume is perceptual 0..100.
-/// Matches legacy Sonora: slider = sqrt(lms/100)*100, inverse = x^2.
+/// Matches legacy Dorynth: slider = sqrt(lms/100)*100, inverse = x^2.
 int lmsToSlider(int raw) {
   final x = (raw.clamp(0, 100) as num).toDouble() / 100.0;
   return (100.0 * math.sqrt(x)).round();

@@ -2,8 +2,8 @@ import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/core/settings.dart";
-import "package:sonora/navidrome/cache.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/navidrome/cache.dart";
 
 void main() {
   group("server settings", () {
@@ -49,8 +49,8 @@ void main() {
     });
 
     test("server type labels name both protocols clearly", () {
-      expect(serverTypeTitles[SonoraServerType.lms], contains("LMS"));
-      expect(serverTypeTitles[SonoraServerType.subsonic], contains("Subsonic"));
+      expect(serverTypeTitles[DorynthServerType.lms], contains("LMS"));
+      expect(serverTypeTitles[DorynthServerType.subsonic], contains("Subsonic"));
     });
   });
 
@@ -77,7 +77,7 @@ void main() {
     late NavidromeCache cache;
 
     setUp(() {
-      dir = Directory.systemTemp.createTempSync("sonora_prefetch_test_");
+      dir = Directory.systemTemp.createTempSync("dorynth_prefetch_test_");
       cache = NavidromeCache(directory: dir);
     });
 

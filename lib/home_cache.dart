@@ -1,7 +1,7 @@
 part of "main.dart";
 
 // Cache management methods (metadata / audio / lyrics), split from home state.
-extension _SonoraHomeCacheMethods on _SonoraHomeState {
+extension _DorynthHomeCacheMethods on _DorynthHomeState {
   Future<void> _showCacheDialog() async {
     final stats = metadataCache.stats();
     final entries = stats["entries"] as int;
@@ -11,10 +11,10 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
     final clear = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: SonoraColors.surface,
+        backgroundColor: DorynthColors.surface,
         title: Text(
           tr("曲库元数据缓存"),
-          style: TextStyle(color: SonoraColors.text),
+          style: TextStyle(color: DorynthColors.text),
         ),
         content: Text(
           tr("{0} 条 · {1} KiB · 最旧 {2} 天\n过期与超出 8 MiB 的条目会在启动时自动清理。", [
@@ -22,7 +22,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
             (bytes / 1024).toStringAsFixed(1),
             oldest,
           ]),
-          style: TextStyle(fontSize: 12, color: SonoraColors.text2),
+          style: TextStyle(fontSize: 12, color: DorynthColors.text2),
         ),
         actions: <Widget>[
           TextButton(
@@ -61,16 +61,16 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
 
   List<Widget> _generalWidgets() {
     return <Widget>[
-      Text(tr("界面语言"), style: SonoraType.displayOf(17)),
+      Text(tr("界面语言"), style: DorynthType.displayOf(17)),
       SizedBox(height: 6),
       Text(
         tr("界面语言说明"),
-        style: TextStyle(fontSize: 12, color: SonoraColors.text2),
+        style: TextStyle(fontSize: 12, color: DorynthColors.text2),
       ),
       SizedBox(height: 16),
       Row(
         children: <Widget>[
-          Text(tr("界面语言"), style: SonoraType.displayOf(14)),
+          Text(tr("界面语言"), style: DorynthType.displayOf(14)),
           const SizedBox(width: 14),
           DropdownButton<AppLocale>(
             value: appLocaleNotifier.value,
@@ -95,14 +95,14 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
       SizedBox(height: 10),
       Text(
         tr("语言切换后立即生效，无需重启应用。"),
-        style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+        style: TextStyle(fontSize: 11, color: DorynthColors.text3),
       ),
       Divider(height: 26),
-      Text(tr("关于"), style: SonoraType.displayOf(17)),
+      Text(tr("关于"), style: DorynthType.displayOf(17)),
       const SizedBox(height: 6),
       Text(
-        "Sonora v2 · ${_settings.localeCode.toUpperCase()}",
-        style: const TextStyle(fontSize: 12, color: SonoraColors.text2),
+        "Dorynth v2 · ${_settings.localeCode.toUpperCase()}",
+        style: const TextStyle(fontSize: 12, color: DorynthColors.text2),
       ),
     ];
   }
@@ -111,14 +111,14 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
     final body = TextStyle(
       fontSize: 13,
       height: 1.6,
-      color: SonoraColors.text2,
+      color: DorynthColors.text2,
     );
     Widget section(String title, List<String> lines) => Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: SonoraType.section),
+              Text(title, style: DorynthType.section),
               const SizedBox(height: 8),
               ...lines.map(
                 (line) => Padding(
@@ -130,7 +130,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
           ),
         );
     final content = <Widget>[
-      Text(tr("使用手册"), style: SonoraType.displayOf(20)),
+      Text(tr("使用手册"), style: DorynthType.displayOf(20)),
       SizedBox(height: 4),
       Text(tr("从连接服务器到日常播放的简明指南。"), style: body),
       Divider(height: 28),
@@ -166,7 +166,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
       ]),
       section(tr("七、常见问题"), <String>[
         tr("曲库一直转圈：先在设置页确认服务器可达；若使用代理或 VPN，请确认内网地址没有被代理接管。"),
-        tr("歌单无法播放：确认歌单内曲目在服务器上有效；Sonora 会跳过没有可播放 ID 的条目。"),
+        tr("歌单无法播放：确认歌单内曲目在服务器上有效；Dorynth 会跳过没有可播放 ID 的条目。"),
         tr("资料不完整：服务器未提供时可用联网补全；豆瓣等站点改版或限流时会自动回退到其他公开来源。"),
       ]),
     ];
@@ -187,7 +187,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
     final textStyle = TextStyle(
       fontSize: 12,
       height: 1.65,
-      color: SonoraColors.text2,
+      color: DorynthColors.text2,
     );
     return <Widget>[
       Center(
@@ -196,7 +196,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(tr("音频缓存"), style: SonoraType.displayOf(17)),
+              Text(tr("音频缓存"), style: DorynthType.displayOf(17)),
               SizedBox(height: 6),
               Text(
                 tr("Navidrome 曲目在后台边下边播并保存为本地文件，用于精确拖动进度条。缓存不影响起播；切歌时按容量与过期策略自动清理。"),
@@ -224,7 +224,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
                     : tr("关闭"),
               ),
               SizedBox(height: 14),
-              Text(tr("容量上限"), style: SonoraType.displayOf(14)),
+              Text(tr("容量上限"), style: DorynthType.displayOf(14)),
               const SizedBox(height: 4),
               DropdownButton<int>(
                 value: _settings.cacheMaxMb,
@@ -243,7 +243,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
                 },
               ),
               SizedBox(height: 14),
-              Text(tr("过期周期"), style: SonoraType.displayOf(14)),
+              Text(tr("过期周期"), style: DorynthType.displayOf(14)),
               SizedBox(height: 4),
               DropdownButton<int>(
                 value: _settings.cacheTtlDays,
@@ -264,10 +264,10 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
               SizedBox(height: 14),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(tr("自动预缓存后续曲目"), style: SonoraType.displayOf(14)),
+                title: Text(tr("自动预缓存后续曲目"), style: DorynthType.displayOf(14)),
                 subtitle: Text(
                   tr("当前曲目缓存完成后，按容量余量提前下载接下来的几首"),
-                  style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+                  style: TextStyle(fontSize: 11, color: DorynthColors.text3),
                 ),
                 value: _settings.prefetchEnabled,
                 onChanged: (v) {
@@ -276,7 +276,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
                 },
               ),
               SizedBox(height: 6),
-              Text(tr("预缓存数量"), style: SonoraType.displayOf(14)),
+              Text(tr("预缓存数量"), style: DorynthType.displayOf(14)),
               SizedBox(height: 4),
               DropdownButton<int>(
                 value: _settings.prefetchCount,
@@ -295,18 +295,18 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
                 },
               ),
               Divider(height: 26),
-              Text(tr("歌词缓存"), style: SonoraType.displayOf(17)),
+              Text(tr("歌词缓存"), style: DorynthType.displayOf(17)),
               SizedBox(height: 6),
               Text(
                 tr("只在歌词区点「下载歌词」时保存；下次播放同一首歌直接使用，不再联网搜索。"),
-                style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+                style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
               SizedBox(height: 8),
               _lyricCacheSection(textStyle),
               Divider(height: 26),
               Row(
                 children: <Widget>[
-                  Text(tr("曲库元数据镜像"), style: SonoraType.displayOf(17)),
+                  Text(tr("曲库元数据镜像"), style: DorynthType.displayOf(17)),
                   Spacer(),
                   OutlinedButton.icon(
                     onPressed: _showCacheDialog,
@@ -318,7 +318,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
               SizedBox(height: 6),
               Text(
                 tr("只存曲库元数据，不存封面与音频；7 天过期、8 MiB 上限、按最近使用回收。按服务器保存专辑实体快照，扫描未变化时直接本地命中，有变化时自动对账更新。"),
-                style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+                style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
               SizedBox(height: 8),
               FutureBuilder<LibraryDbStats>(
@@ -404,7 +404,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
         SizedBox(height: 10),
         Row(
           children: <Widget>[
-            Text(tr("容量上限"), style: SonoraType.displayOf(14)),
+            Text(tr("容量上限"), style: DorynthType.displayOf(14)),
             const SizedBox(width: 12),
             DropdownButton<int>(
               value: _settings.lyricCacheMaxMb,
@@ -466,7 +466,7 @@ extension _SonoraHomeCacheMethods on _SonoraHomeState {
   }
 
   Future<void> _syncLibraryMirror() async {
-    if (!sonoraLibraryMirrorEnabled) return;
+    if (!dorynthLibraryMirrorEnabled) return;
     await _ensureNavHost();
     if (_navidromeTarget() == null) {
       if (!mounted) return;

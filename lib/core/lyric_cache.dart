@@ -10,8 +10,8 @@ import "dart:io";
 const int lyricCacheVersion = 1;
 const int lyricCacheDefaultMaxBytes = 2 * 1024 * 1024; // 2 MiB of LRC text
 
-/// Test hook; production uses ~/Library/Caches/Sonora/lyrics/v1.json.
-String? sonoraLyricCachePathOverride;
+/// Test hook; production uses ~/Library/Caches/Dorynth/lyrics/v1.json.
+String? dorynthLyricCachePathOverride;
 
 class _LyricEntry {
   _LyricEntry(this.raw, this.source, this.savedAt, this.usedAt);
@@ -58,8 +58,8 @@ class LyricCache {
 
   String get path =>
       _explicitPath ??
-      sonoraLyricCachePathOverride ??
-      "${Platform.environment["HOME"] ?? ""}/Library/Caches/Sonora/lyrics/v1.json";
+      dorynthLyricCachePathOverride ??
+      "${Platform.environment["HOME"] ?? ""}/Library/Caches/Dorynth/lyrics/v1.json";
 
   Map<String, _LyricEntry> _load() {
     final existing = _entries;

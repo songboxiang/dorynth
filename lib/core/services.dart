@@ -736,11 +736,11 @@ Future<List<LyricLine>> fetchLmsLyrics(
   return const <LyricLine>[];
 }
 
-/// Find a Subsonic playlist by name, creating it when absent. Sonora uses a
+/// Find a Subsonic playlist by name, creating it when absent. Dorynth uses a
 /// single default playlist so the context menu works on a fresh server.
 Future<String> fetchOrCreateNavidromePlaylist(
   NavidromeTarget target, {
-  String name = "Sonora",
+  String name = "Dorynth",
   void Function(String)? onError,
 }) async {
   try {

@@ -1,9 +1,9 @@
 // ignore_for_file: avoid_print, prefer_interpolation_to_compose_strings
-import "package:sonora/core/models.dart";
-import "package:sonora/core/services.dart";
-import "package:sonora/lms/protocol.dart";
-import "package:sonora/navidrome/subsonic.dart";
-import "package:sonora/squeezelite/core_runner.dart";
+import "package:dorynth/core/models.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/lms/protocol.dart";
+import "package:dorynth/navidrome/subsonic.dart";
+import "package:dorynth/squeezelite/core_runner.dart";
 
 void report(String name, String detail, bool ok) {
   final mark = ok ? "OK" : "!!";
@@ -12,7 +12,7 @@ void report(String name, String detail, bool ok) {
 
 Future<void> checkAppBody() async {
   try {
-    final xml = await getText("https://github.com/songboxiang/sonora/releases.atom");
+    final xml = await getText("https://github.com/songboxiang/dorynth/releases.atom");
     final v = parseAtomLatestVersion(xml);
     report("主体", "最新 ${v ?? '未解析'}（releases.atom）", v != null);
   } catch (e) {
@@ -69,7 +69,7 @@ Future<void> checkCoreRuntime(List<String> args, LmsTarget target) async {
     lmsHost: target.host,
     lmsPort: target.port,
     slimPort: target.slimPort,
-    playerName: "Sonora-Probe",
+    playerName: "Dorynth-Probe",
     onLog: (line) => print("      $line"),
   );
 
@@ -113,7 +113,7 @@ Future<void> checkNavidrome(List<String> args) async {
     final auth = SubsonicAuth(
       user: c["user"]!,
       password: c["password"]!,
-      salt: "sonora-probe",
+      salt: "dorynth-probe",
     );
     final q = Uri(queryParameters: auth.query()).query;
     final ping = await getText("http://$host/rest/ping?$q");
@@ -164,7 +164,7 @@ Future<void> checkNavidrome(List<String> args) async {
 }
 
 Future<void> main(List<String> args) async {
-  print("=== Sonora v2 probe ===");
+  print("=== Dorynth v2 probe ===");
   final lms = lmsTargetFromArgs(args);
   await checkAppBody();
   await checkCoreSource();

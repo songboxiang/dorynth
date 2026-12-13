@@ -14,7 +14,7 @@ DIST="$ROOT/dist"
 DEST="$ROOT/archive/$VERSION"
 mkdir -p "$DEST"
 
-for f in "Sonora-$RELEASE.zip" "Sonora-$RELEASE.dmg" "SHA256SUMS"; do
+for f in "Dorynth-$RELEASE.zip" "Dorynth-$RELEASE.dmg" "SHA256SUMS"; do
   if [ ! -f "$DIST/$f" ]; then
     echo "missing artifact: $DIST/$f" >&2
     exit 1

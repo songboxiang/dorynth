@@ -4,7 +4,7 @@ import "package:flutter/material.dart";
 
 import "../core/models.dart";
 import "../core/l10n.dart";
-import "sonora_theme.dart";
+import "dorynth_theme.dart";
 
 /// Saved-playlist manager shared by LMS and OpenSubsonic. All server calls are
 /// injected by the caller so this widget has no knowledge of either protocol.
@@ -97,17 +97,17 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: SonoraColors.surface,
-        title: Text(title, style: TextStyle(color: SonoraColors.text)),
+        backgroundColor: DorynthColors.surface,
+        title: Text(title, style: TextStyle(color: DorynthColors.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: TextStyle(color: SonoraColors.text),
+          style: TextStyle(color: DorynthColors.text),
           decoration: InputDecoration(
             labelText: tr("歌单名称"),
-            labelStyle: TextStyle(color: SonoraColors.text3),
+            labelStyle: TextStyle(color: DorynthColors.text3),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: SonoraColors.line),
+              borderSide: BorderSide(color: DorynthColors.line),
             ),
           ),
           onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
@@ -149,14 +149,14 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: SonoraColors.surface,
+        backgroundColor: DorynthColors.surface,
         title: Text(
           tr("删除歌单"),
-          style: TextStyle(color: SonoraColors.text),
+          style: TextStyle(color: DorynthColors.text),
         ),
         content: Text(
           tr("确定要从服务器删除「{0}」吗？此操作不可撤销。", [playlist.name]),
-          style: TextStyle(color: SonoraColors.text2),
+          style: TextStyle(color: DorynthColors.text2),
         ),
         actions: <Widget>[
           TextButton(
@@ -187,18 +187,18 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: SonoraColors.background,
+      backgroundColor: DorynthColors.background,
       appBar: AppBar(
         toolbarHeight: 44,
         automaticallyImplyLeading: false,
         leadingWidth: 92,
         leading: (ModalRoute.of(context)?.canPop ?? false)
-            ? sonoraBackLeading()
+            ? dorynthBackLeading()
             : null,
         titleSpacing: 0,
         title: Text(
           tr("歌单 · {0}", [widget.sourceLabel]),
-          style: SonoraType.displayOf(17).copyWith(fontWeight: FontWeight.w600),
+          style: DorynthType.displayOf(17).copyWith(fontWeight: FontWeight.w600),
         ),
         actions: <Widget>[
           IconButton(
@@ -216,7 +216,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
           SizedBox(
             width: 224,
             child: ColoredBox(
-              color: SonoraColors.surface,
+              color: DorynthColors.surface,
               child: _loading && _playlists.isEmpty
                   ? Center(
                       child: SizedBox(
@@ -234,7 +234,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: SonoraColors.text3,
+                                color: DorynthColors.text3,
                               ),
                             ),
                           ),
@@ -247,7 +247,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                             return ListTile(
                               dense: true,
                               selected: active,
-                              selectedTileColor: SonoraColors.surface2,
+                              selectedTileColor: DorynthColors.surface2,
                               title: Text(
                                 p.name,
                                 maxLines: 1,
@@ -255,8 +255,8 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: active
-                                      ? SonoraColors.primary
-                                      : SonoraColors.text,
+                                      ? DorynthColors.primary
+                                      : DorynthColors.text,
                                 ),
                               ),
                               subtitle: p.songCount > 0
@@ -270,7 +270,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                                 tooltip: tr("歌单操作"),
                                 padding: EdgeInsets.zero,
                                 icon: Icon(Icons.more_vert, size: 16),
-                                color: SonoraColors.surface,
+                                color: DorynthColors.surface,
                                 itemBuilder: (_) =>
                                     <PopupMenuEntry<String>>[
                                   PopupMenuItem<String>(
@@ -295,7 +295,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                         ),
             ),
           ),
-          const VerticalDivider(color: SonoraColors.line, width: 1),
+          const VerticalDivider(color: DorynthColors.line, width: 1),
           Expanded(child: _detail()),
         ],
       ),
@@ -308,7 +308,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
       return Center(
         child: Text(
           tr("从左侧选择一个歌单"),
-          style: TextStyle(fontSize: 13, color: SonoraColors.text3),
+          style: TextStyle(fontSize: 13, color: DorynthColors.text3),
         ),
       );
     }
@@ -325,7 +325,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: SonoraColors.text,
+                    color: DorynthColors.text,
                   ),
                 ),
               ),
@@ -349,14 +349,14 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
             ],
           ),
         ),
-        Divider(color: SonoraColors.line, height: 1),
+        Divider(color: DorynthColors.line, height: 1),
         Expanded(
           child: _tracks.isEmpty
               ? Center(
                   child: Text(
                     tr("这个歌单还没有曲目\n从曲库右键「添加到歌单」"),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: SonoraColors.text3),
+                    style: TextStyle(fontSize: 12, color: DorynthColors.text3),
                   ),
                 )
               : ListView.builder(
@@ -376,7 +376,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                           song.trackText.isEmpty ? "♪" : song.trackText,
                           style: const TextStyle(
                             fontSize: 11,
-                            color: SonoraColors.text3,
+                            color: DorynthColors.text3,
                           ),
                         ),
                       ),

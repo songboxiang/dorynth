@@ -2,8 +2,8 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/audio/lms_fft.dart";
-import "package:sonora/audio/quality.dart";
+import "package:dorynth/audio/lms_fft.dart";
+import "package:dorynth/audio/quality.dart";
 
 void main() {
   group("LMS 频谱 FFT", () {

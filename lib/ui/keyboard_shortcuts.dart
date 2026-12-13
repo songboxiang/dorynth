@@ -3,8 +3,8 @@ import "package:flutter/services.dart";
 
 /// Bridge for keys that AppKit consumes before Flutter sees them: Escape in
 /// native full screen and system-defined media keys (Touch Bar / F7-F9).
-class SonoraKeyboardBridge {
-  static const MethodChannel _channel = MethodChannel("sonora/keys");
+class DorynthKeyboardBridge {
+  static const MethodChannel _channel = MethodChannel("dorynth/keys");
 
   /// Only swallow Escape while focus mode is active; otherwise AppKit must
   /// still be free to exit native full screen.
@@ -24,7 +24,7 @@ class SonoraKeyboardBridge {
 /// Global, focus-aware shortcuts for the whole app. HardwareKeyboard handlers
 /// see every key event, so text fields and focused buttons are explicitly
 /// excluded instead of being allowed to double-activate.
-class SonoraShortcuts extends StatefulWidget {
+class DorynthShortcuts extends StatefulWidget {
   final Widget child;
   final VoidCallback onTogglePlay;
   final ValueChanged<int> onSkip;
@@ -32,7 +32,7 @@ class SonoraShortcuts extends StatefulWidget {
   final ValueChanged<int> onVolumeDelta;
   final VoidCallback onMute;
 
-  const SonoraShortcuts({
+  const DorynthShortcuts({
     super.key,
     required this.child,
     required this.onTogglePlay,
@@ -43,23 +43,23 @@ class SonoraShortcuts extends StatefulWidget {
   });
 
   @override
-  State<SonoraShortcuts> createState() => _SonoraShortcutsState();
+  State<DorynthShortcuts> createState() => _DorynthShortcutsState();
 }
 
-class _SonoraShortcutsState extends State<SonoraShortcuts> {
+class _DorynthShortcutsState extends State<DorynthShortcuts> {
   DateTime _lastEscape = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
-    SonoraKeyboardBridge._channel.setMethodCallHandler(_onNativeCall);
+    DorynthKeyboardBridge._channel.setMethodCallHandler(_onNativeCall);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    SonoraKeyboardBridge._channel.setMethodCallHandler(null);
+    DorynthKeyboardBridge._channel.setMethodCallHandler(null);
     super.dispose();
   }
 

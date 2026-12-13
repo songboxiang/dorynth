@@ -1,9 +1,9 @@
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/metadata_cache.dart";
-import "package:sonora/core/models.dart";
-import "package:sonora/core/pinyin.dart";
+import "package:dorynth/core/metadata_cache.dart";
+import "package:dorynth/core/models.dart";
+import "package:dorynth/core/pinyin.dart";
 
 void main() {
   group("字母索引", () {
@@ -26,13 +26,13 @@ void main() {
     late MetadataCache cache;
 
     setUp(() {
-      dir = Directory.systemTemp.createTempSync("sonora-cache-test");
-      sonoraCachePathOverride = "${dir.path}/metadata.json";
+      dir = Directory.systemTemp.createTempSync("dorynth-cache-test");
+      dorynthCachePathOverride = "${dir.path}/metadata.json";
       cache = MetadataCache();
     });
 
     tearDown(() {
-      sonoraCachePathOverride = null;
+      dorynthCachePathOverride = null;
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     });
 
@@ -54,12 +54,12 @@ void main() {
         isNull,
       );
       cache.clear();
-      expect(File(sonoraCachePathOverride!).existsSync(), isFalse);
+      expect(File(dorynthCachePathOverride!).existsSync(), isFalse);
       expect(cache.stats()["entries"], 0);
     });
 
     test("损坏的缓存文件被安全忽略", () {
-      File(sonoraCachePathOverride!).writeAsStringSync("not json");
+      File(dorynthCachePathOverride!).writeAsStringSync("not json");
       expect(cache.read<List<dynamic>>("key"), isNull);
       cache.write("key", "ok");
       expect(cache.read<String>("key"), "ok");

@@ -221,7 +221,7 @@ AudioDiagnostic buildAudioDiagnostic({
           : "尚不能证明 bit-perfect：请先修正未通过项。");
 
   final buf = StringBuffer()
-    ..writeln("SONORA 音频链路诊断报告")
+    ..writeln("DORYNTH 音频链路诊断报告")
     ..writeln("生成时间：${DateTime.now().toIso8601String()}")
     ..writeln("播放器：$playerName")
     ..writeln("结论：$verdict（可信度 $score/100）")

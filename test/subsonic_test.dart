@@ -1,7 +1,7 @@
 import "dart:convert";
 import "package:crypto/crypto.dart";
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 Map<String, dynamic> j(String s) => jsonDecode(s) as Map<String, dynamic>;
 

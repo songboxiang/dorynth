@@ -3,7 +3,7 @@ part of "main.dart";
 // Upgrade / release-management methods split out of the 7k-line home state.
 // Part files share the library scope, so all private fields stay accessible
 // and every call site keeps working unchanged.
-extension _SonoraHomeUpgradeMethods on _SonoraHomeState {
+extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
   /// 升级页初始化：读取当前版本，检查远端版本源。
   Future<void> _initUpdates() async {
     _appCurrent = _readAppVersion();
@@ -18,8 +18,8 @@ extension _SonoraHomeUpgradeMethods on _SonoraHomeState {
     final existing = _installer;
     if (existing != null) return existing;
     final created = UpdateInstaller(
-      appTarget: Platform.environment["SONORA_APP_TARGET"],
-      coreTarget: Platform.environment["SONORA_CORE_TARGET"],
+      appTarget: Platform.environment["DORYNTH_APP_TARGET"],
+      coreTarget: Platform.environment["DORYNTH_CORE_TARGET"],
       onLog: _log,
     );
     _installer = created;
@@ -74,8 +74,8 @@ extension _SonoraHomeUpgradeMethods on _SonoraHomeState {
       value: valid,
       hint: Text(tr("选择备份版本")),
       isExpanded: true,
-      dropdownColor: SonoraColors.surface,
-      style: const TextStyle(fontSize: 12, color: SonoraColors.text),
+      dropdownColor: DorynthColors.surface,
+      style: const TextStyle(fontSize: 12, color: DorynthColors.text),
       items: backups.map((b) {
         final when = b.createdAt.length >= 19
             ? b.createdAt.substring(0, 19).replaceFirst("T", " ")
@@ -84,7 +84,7 @@ extension _SonoraHomeUpgradeMethods on _SonoraHomeState {
           value: b.id,
           child: Text(
             "${b.version} · $when",
-            style: const TextStyle(fontSize: 12, color: SonoraColors.text),
+            style: const TextStyle(fontSize: 12, color: DorynthColors.text),
           ),
         );
       }).toList(),
@@ -119,7 +119,7 @@ extension _SonoraHomeUpgradeMethods on _SonoraHomeState {
     String? tag;
     try {
       final atom = await getText(
-        "https://github.com/songboxiang/sonora/releases.atom",
+        "https://github.com/songboxiang/dorynth/releases.atom",
       );
       final v = parseReleaseVersion(atom);
       tag = parseReleaseTag(atom);

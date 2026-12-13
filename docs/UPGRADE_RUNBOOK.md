@@ -1,21 +1,21 @@
-# Sonora v2 升级与回滚操作手册（一页）
+# Dorynth v2 升级与回滚操作手册（一页）
 
-适用：macOS v2 分支、2.8.1+17。两条可升级轨：**程序主体** `/Applications/Sonora.app`、**Squeezelite 核心** `~/Library/Application Support/Sonora/Core/squeezelite`。LMS / Navidrome 只提示手动升级。
+适用：macOS v2 分支、2.8.1+17。两条可升级轨：**程序主体** `/Applications/Dorynth.app`、**Squeezelite 核心** `~/Library/Application Support/Dorynth/Core/squeezelite`。LMS / Navidrome 只提示手动升级。
 
 ## 0. 升级前确认
 
 ```bash
 # 主体版本（未安装则跳过）
-/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Sonora.app/Contents/Info.plist
+/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Dorynth.app/Contents/Info.plist
 # 核心版本
-"$HOME/Library/Application Support/Sonora/Core/squeezelite" -t | head -1
+"$HOME/Library/Application Support/Dorynth/Core/squeezelite" -t | head -1
 ```
 
 主体下载地址需自行提供：本仓库只有 tag、没有 Release asset，升级页填 **zip URL + 同目录 SHA256SUMS URL**。本机临时发布：
 
 ```bash
 cd ~/Projects/sonora_v2/dist && python3 -m http.server 8000
-# zip:  http://127.0.0.1:8000/Sonora-2.5.0.zip
+# zip:  http://127.0.0.1:8000/Dorynth-2.5.0.zip
 # sums: http://127.0.0.1:8000/SHA256SUMS
 ```
 
@@ -23,9 +23,9 @@ cd ~/Projects/sonora_v2/dist && python3 -m http.server 8000
 
 ## 1. 正常升级（UI）
 
-1. 打开 Sonora → 第 4 个页签 **升级** → **重新检查版本**。
+1. 打开 Dorynth → 第 4 个页签 **升级** → **重新检查版本**。
 2. 主体：填 zip + SHA256SUMS 地址 → **下载并校验主体**。显示「通过 / verified」后按钮才可用。
-3. 点 **安装替换主体** → 状态显示 `installed`。**重启 Sonora 后新版本才生效**。
+3. 点 **安装替换主体** → 状态显示 `installed`。**重启 Dorynth 后新版本才生效**。
 4. 核心：点 **下载并校验核心** → 校验通过后点 **安装替换核心**。若核心正在运行，会先停止、替换并写 manifest、再自动拉起。
 5. 全程展开右侧日志抽屉看实时阶段；失败行会带 `stage`（hash / staged / healthcheck 等）。
 
@@ -41,26 +41,26 @@ cd ~/Projects/sonora_v2/dist && python3 -m http.server 8000
 备份位置（每次替换前自动生成，`backup.json` 记录版本、目标路径、hash）：
 
 ```
-~/Library/Application Support/Sonora/Backups/app/<id>/Sonora.app + backup.json
-~/Library/Application Support/Sonora/Backups/core/<id>/squeezelite + core-manifest.json + backup.json
+~/Library/Application Support/Dorynth/Backups/app/<id>/Dorynth.app + backup.json
+~/Library/Application Support/Dorynth/Backups/core/<id>/squeezelite + core-manifest.json + backup.json
 ```
 
 ## 3. 手动恢复（UI 不可用时）
 
 ```bash
-B="$HOME/Library/Application Support/Sonora/Backups/<track>/<id>"
+B="$HOME/Library/Application Support/Dorynth/Backups/<track>/<id>"
 
 # 主体：恢复旧 bundle 并验签
-ditto "$B/Sonora.app" /Applications/Sonora.app
-codesign --verify --deep --strict /Applications/Sonora.app
+ditto "$B/Dorynth.app" /Applications/Dorynth.app
+codesign --verify --deep --strict /Applications/Dorynth.app
 
 # 核心：停核心 → 恢复二进制与 manifest → 验签 → 看版本
 pkill -f 'squeezelite -s' || true
-ditto "$B/squeezelite" "$HOME/Library/Application Support/Sonora/Core/squeezelite"
-ditto "$B/core-manifest.json" "$HOME/Library/Application Support/Sonora/Core/core-manifest.json"
-chmod 755 "$HOME/Library/Application Support/Sonora/Core/squeezelite"
-codesign --verify --strict "$HOME/Library/Application Support/Sonora/Core/squeezelite"
-"$HOME/Library/Application Support/Sonora/Core/squeezelite" -t | head -1
+ditto "$B/squeezelite" "$HOME/Library/Application Support/Dorynth/Core/squeezelite"
+ditto "$B/core-manifest.json" "$HOME/Library/Application Support/Dorynth/Core/core-manifest.json"
+chmod 755 "$HOME/Library/Application Support/Dorynth/Core/squeezelite"
+codesign --verify --strict "$HOME/Library/Application Support/Dorynth/Core/squeezelite"
+"$HOME/Library/Application Support/Dorynth/Core/squeezelite" -t | head -1
 ```
 
 `<track>` 为 `app` 或 `core`；`<id>` 取 `backup.json` 同目录名。恢复核心后重新点连接页「连接 LMS」即可拉起。
@@ -69,13 +69,13 @@ codesign --verify --strict "$HOME/Library/Application Support/Sonora/Core/squeez
 
 ```bash
 # 主体版本与签名
-/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Sonora.app/Contents/Info.plist
-codesign --verify --deep --strict /Applications/Sonora.app
+/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Dorynth.app/Contents/Info.plist
+codesign --verify --deep --strict /Applications/Dorynth.app
 
 # 核心二进制 hash 必须等于用户 manifest 的 binarySha256
-shasum -a 256 "$HOME/Library/Application Support/Sonora/Core/squeezelite"
+shasum -a 256 "$HOME/Library/Application Support/Dorynth/Core/squeezelite"
 python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["binarySha256"])' \
-  "$HOME/Library/Application Support/Sonora/Core/core-manifest.json"
+  "$HOME/Library/Application Support/Dorynth/Core/core-manifest.json"
 
 # LMS 在线播放器（不能只看 players count）
 cd ~/Projects/sonora_v2 && dart run tool/probe.dart --with-core \
@@ -106,5 +106,5 @@ cd ~/Projects/sonora_v2 && dart run tool/probe_install.dart
 ## 5. 注意事项
 
 - adhoc 签名无法公证：网络下载的 app 首次打开需右键「打开」；首次联网需允许「本地网络」。
-- 替换的是用户目录核心，不是 bundle 内置核心；不要手改 `/Applications/Sonora.app/Contents/Resources/Core`。
+- 替换的是用户目录核心，不是 bundle 内置核心；不要手改 `/Applications/Dorynth.app/Contents/Resources/Core`。
 - 主体升级必须重启 app；核心升级/回滚会自动停启。失败时保留备份供回滚，暂存目录在成功后清理。

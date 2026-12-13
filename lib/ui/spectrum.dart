@@ -5,7 +5,7 @@ import "package:flutter/material.dart";
 import "package:flutter/scheduler.dart";
 
 import "../audio/quality.dart";
-import "sonora_theme.dart";
+import "dorynth_theme.dart";
 
 /// Live spectrum display for both audio paths.
 ///
@@ -219,8 +219,8 @@ class _SpectrumPainter extends CustomPainter {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: <Color>[
-            SonoraColors.primaryDark.withValues(alpha: 0.40),
-            SonoraColors.primary.withValues(alpha: 0.95),
+            DorynthColors.primaryDark.withValues(alpha: 0.40),
+            DorynthColors.primary.withValues(alpha: 0.95),
           ],
         ).createShader(rect);
       canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), barPaint);
@@ -234,13 +234,13 @@ class _SpectrumPainter extends CustomPainter {
         final tipRect = Rect.fromLTWH(x, bodyH - h, barWidth, math.min(3.0, h));
         canvas.drawRRect(
           RRect.fromRectAndRadius(tipRect, capRadius),
-          Paint()..color = SonoraColors.gold.withValues(alpha: 0.95),
+          Paint()..color = DorynthColors.gold.withValues(alpha: 0.95),
         );
       } else {
         final capRect = Rect.fromLTWH(x, bodyH - ph - 2.5, barWidth, 1.8);
         canvas.drawRRect(
           RRect.fromRectAndRadius(capRect, capRadius),
-          Paint()..color = SonoraColors.gold.withValues(alpha: 0.82),
+          Paint()..color = DorynthColors.gold.withValues(alpha: 0.82),
         );
       }
 
@@ -253,8 +253,8 @@ class _SpectrumPainter extends CustomPainter {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: <Color>[
-                SonoraColors.primary.withValues(alpha: 0.18),
-                SonoraColors.primary.withValues(alpha: 0.0),
+                DorynthColors.primary.withValues(alpha: 0.18),
+                DorynthColors.primary.withValues(alpha: 0.0),
               ],
             ).createShader(rrect);
           canvas.drawRRect(RRect.fromRectAndRadius(rrect, radius), rPaint);
@@ -278,7 +278,7 @@ class _SpectrumPainter extends CustomPainter {
       canvas.drawPath(
         curve,
         Paint()
-          ..color = SonoraColors.gold.withValues(alpha: 0.32)
+          ..color = DorynthColors.gold.withValues(alpha: 0.32)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.1
           ..strokeCap = StrokeCap.round,
@@ -290,10 +290,10 @@ class _SpectrumPainter extends CustomPainter {
       canvas.drawLine(
         Offset(0, baseY + 0.5),
         Offset(size.width, baseY + 0.5),
-        Paint()..color = SonoraColors.line,
+        Paint()..color = DorynthColors.line,
       );
       final tickPaint = Paint()
-        ..color = SonoraColors.text3
+        ..color = DorynthColors.text3
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1;
       final labelPainter = TextPainter(textDirection: TextDirection.ltr);
@@ -310,7 +310,7 @@ class _SpectrumPainter extends CustomPainter {
             : "${frequency.round()}";
         labelPainter.text = TextSpan(
           text: label,
-          style: const TextStyle(fontSize: 9, color: SonoraColors.text3),
+          style: const TextStyle(fontSize: 9, color: DorynthColors.text3),
         );
         labelPainter.layout();
         final left = (x - labelPainter.width / 2)

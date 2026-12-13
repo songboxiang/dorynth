@@ -5,7 +5,7 @@ part of "main.dart";
 /// Kept in its own part so main.dart stays below the split threshold. The
 /// reader is pure observation: changing this switch only adds/removes
 /// squeezelite's `-v` flag and never touches bit-perfect output parameters.
-extension _SonoraHomeVisMethods on _SonoraHomeState {
+extension _DorynthHomeVisMethods on _DorynthHomeState {
   /// All core starts/stops go through one queue. Two rapid taps on the
   /// visualization switch used to interleave and start two cores, giving
   /// two unsynchronized audio tracks on the same output device.
@@ -65,7 +65,7 @@ extension _SonoraHomeVisMethods on _SonoraHomeState {
               width: 54,
               child: Text(
                 "$label：",
-                style: const TextStyle(fontSize: 11, color: SonoraColors.text3),
+                style: const TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
             ),
             Expanded(
@@ -73,7 +73,7 @@ extension _SonoraHomeVisMethods on _SonoraHomeState {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: SonoraColors.text2),
+                style: const TextStyle(fontSize: 11, color: DorynthColors.text2),
               ),
             ),
           ],

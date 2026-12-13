@@ -8,8 +8,8 @@ const int metadataCacheMaxBytes = 8 * 1024 * 1024; // 8 MiB of JSON metadata
 const Duration metadataCacheMaxAge = Duration(days: 7);
 const Duration metadataCacheFreshFor = Duration(minutes: 15);
 
-/// Test hook; production uses ~/Library/Caches/Sonora/metadata/v1.json.
-String? sonoraCachePathOverride;
+/// Test hook; production uses ~/Library/Caches/Dorynth/metadata/v1.json.
+String? dorynthCachePathOverride;
 
 class _MetadataEntry {
   _MetadataEntry(this.data, this.savedAt, this.usedAt);
@@ -34,8 +34,8 @@ class MetadataCache {
 
   String get path =>
       _explicitPath ??
-      sonoraCachePathOverride ??
-      "${Platform.environment["HOME"] ?? ""}/Library/Caches/Sonora/metadata/v1.json";
+      dorynthCachePathOverride ??
+      "${Platform.environment["HOME"] ?? ""}/Library/Caches/Dorynth/metadata/v1.json";
 
   Map<String, _MetadataEntry> _load() {
     final existing = _entries;

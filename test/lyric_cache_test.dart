@@ -3,8 +3,8 @@ import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/core/lyric_cache.dart";
-import "package:sonora/core/settings.dart";
+import "package:dorynth/core/lyric_cache.dart";
+import "package:dorynth/core/settings.dart";
 
 void main() {
   late Directory dir;
@@ -12,7 +12,7 @@ void main() {
   late LyricCache cache;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync("sonora_lyric_cache_test");
+    dir = Directory.systemTemp.createTempSync("dorynth_lyric_cache_test");
     path = "${dir.path}/lyrics.json";
     cache = LyricCache(path: path);
   });

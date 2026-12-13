@@ -2,9 +2,9 @@
 // Not part of flutter test: external endpoints must not make CI flaky.
 import "dart:io";
 
-import "package:sonora/core/lyrics.dart";
-import "package:sonora/core/services.dart";
-import "package:sonora/lyrics/online.dart";
+import "package:dorynth/core/lyrics.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/lyrics/online.dart";
 
 Future<void> main() async {
   final hits = await searchOnlineLyrics(

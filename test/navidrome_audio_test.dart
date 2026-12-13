@@ -2,15 +2,15 @@ import "dart:convert";
 import "package:crypto/crypto.dart";
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/navidrome/audio.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/navidrome/audio.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 void main() {
   const auth = SubsonicAuth(
     user: "demo",
     password: "secret",
     salt: "salt123",
-    client: "Sonora",
+    client: "Dorynth",
   );
 
   test("stream URL carries token and never the password", () {
@@ -25,7 +25,7 @@ void main() {
     expect(q["u"], "demo");
     expect(q["s"], "salt123");
     expect(q["v"], "1.16.1");
-    expect(q["c"], "Sonora");
+    expect(q["c"], "Dorynth");
     expect(q["t"], md5.convert(utf8.encode("secretsalt123")).toString());
     expect(url.contains("secret"), isFalse);
   });

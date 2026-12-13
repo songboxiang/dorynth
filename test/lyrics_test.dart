@@ -1,5 +1,5 @@
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/lyrics.dart";
+import "package:dorynth/core/lyrics.dart";
 
 void main() {
   test("LRC meta tags are skipped and stamps become milliseconds", () {

@@ -1,8 +1,8 @@
-# Sonora 竞品对比与盈利可行性分析
+# Dorynth 竞品对比与盈利可行性分析
 
 调研日期：2026-12-04
 范围：自托管音乐服务器客户端（Navidrome / Subsonic / LMS）+ 桌面发烧播放器
-结论先行：**品类能赚钱，但 Sonora 当前不具备收费条件；且原本设想的差异化已被免费开源产品占据。**
+结论先行：**品类能赚钱，但 Dorynth 当前不具备收费条件；且原本设想的差异化已被免费开源产品占据。**
 
 ---
 
@@ -15,12 +15,12 @@
 | 同类 GitHub topic | `subsonic-client` 138 个公开仓库 | GitHub topic 页 |
 | Feishin | 10.5k star，但已发维护公告，转生 `audioling` 重写 | GitHub README |
 | 同名竞品 `sonorahq/sonora` | **3,231 star / 302 fork**，2026-08 创建，Rust + GPUI 桌面客户端 | GitHub API |
-| Sonora（本项目） | **0 star / 0 fork / 0 issue**，3 个 Release 合计约 9 次下载 | GitHub API，2026-12-04 |
+| Dorynth（本项目） | **0 star / 0 fork / 0 issue**，3 个 Release 合计约 9 次下载 | GitHub API，2026-12-04 |
 
 两个必须正视的信号：
 
 1. **135 个客户端**意味着“做一个 Navidrome 客户端”本身毫无稀缺性，目录一个月新增 5 个，供给还在加速。
-2. **同名产品已有 3.2k star**，且就在同一个细分赛道（Rust 桌面 Navidrome/Subsonic 客户端）。搜索“Sonora music player”时，本项目几乎不可能被找到。这是推广之前必须先解决的品牌问题。
+2. **同名产品已有 3.2k star**，且就在同一个细分赛道（Rust 桌面 Navidrome/Subsonic 客户端）。搜索“Dorynth music player”时，本项目几乎不可能被找到。这是推广之前必须先解决的品牌问题。
 
 ---
 
@@ -42,18 +42,18 @@
 
 ### 2.2 高端收费参照
 
-| 产品 | 价格 | 卖点 | 与 Sonora 的关系 |
+| 产品 | 价格 | 卖点 | 与 Dorynth 的关系 |
 |---|---|---|---|
-| Audirvana Origin | $149.99 买断（承诺功能更新至 2027） | 独占输出、自研音频管线 | 真独占标杆，Sonora 的 P0 只做到格式锁定 |
+| Audirvana Origin | $149.99 买断（承诺功能更新至 2027） | 独占输出、自研音频管线 | 真独占标杆，Dorynth 的 P0 只做到格式锁定 |
 | Audirvana Studio | $79.99/年 | 流媒体整合、DSP | 订阅天花板 |
 | Roon | $14.99/月 或 $829.99 终身 | 元数据、多房间、Roon Ready 生态 | 生态壁垒，无法对标 |
 | Plex Pass / Plexamp | $69.99/年 或 $749.99 终身（2026 再次涨价） | 声学分析、headless 端点 | 订阅涨价反证免费客户端的吸引力 |
 | Fidelia | $99.99 Mac 买断 | DSP、AU 插件、跨设备同步 | 买断可持续更新的正面案例 |
 | NaviBeat | $5.99 全 Apple 平台 | 原生、跨平台 | 低价锚点 |
 
-### 2.3 Sonora 当前位置
+### 2.3 Dorynth 当前位置
 
-| 维度 | Sonora | 竞品最好水平 | 判定 |
+| 维度 | Dorynth | 竞品最好水平 | 判定 |
 |---|---|---|---|
 | 协议覆盖 | **LMS + Navidrome 双轨**，桌面 | Sound Room 双轨但在 Apple 移动生态 | **唯一相对优势**（桌面双轨） |
 | 音质专业性 | LMS 轨 `-a n:0` 格式锁定；Navidrome 轨 SoLoud 走系统混音 | Sound Room / EKO / Pawse / Symfonium 均已有真 bit-perfect 或独占 | **明显落后** |
@@ -65,7 +65,7 @@
 | 品牌可发现性 | 与 3.2k star 同名产品冲突 | — | **严重劣势** |
 | 用户基础 | 0 star / 约 9 次下载 | Symfonium 45 万装 | **无需求证据** |
 
-一句总结：**Sonora 的工程完成度不低，但“专业播放器”该有的收费钩子（DSP、验证过的音质链路、移动 companion）都还缺；而唯一拿得出手的双轨，Sound Room 也已经做了。**
+一句总结：**Dorynth 的工程完成度不低，但“专业播放器”该有的收费钩子（DSP、验证过的音质链路、移动 companion）都还缺；而唯一拿得出手的双轨，Sound Room 也已经做了。**
 
 ---
 
@@ -78,7 +78,7 @@
 - Groovy Music Player：单人、无广告、纯一次性 IAP，约 $1,000/月。
 - 但对标$^1$：这些产品都经历了长期更新与社区经营；Symfonium 的 45 万安装不是三个月攒出来的。
 
-### 3.2 Sonora 的现实收入模型
+### 3.2 Dorynth 的现实收入模型
 
 假设 Pro 定价 ¥98 买断（约 $14），走 Paddle（5% + $0.50），到手约 $13 / ¥90：
 
@@ -97,13 +97,13 @@
 | **基准（推荐）** | 解决品牌冲突、上架 Navidrome 官方目录、LMS/Navidrome 社区发帖、补 DSP、收集 10 条外部反馈 | 3–6 个月拿到 200–500 star / 几百下载，验证是否有人愿意付费；此时再谈收费 |
 | **乐观** | 双轨桌面被证明是未被满足的刚需，且补上真独占 + PEQ + Windows 版 | 可对标 Sound Room 的 ¥98–328 买断，但仍需要几千装的基数 |
 
-**盈利可行性结论：品类可行（B+），Sonora 当前不可行（D）。** 差距不在代码量，在需求侧与专业卖点。
+**盈利可行性结论：品类可行（B+），Dorynth 当前不可行（D）。** 差距不在代码量，在需求侧与专业卖点。
 
 ---
 
 ## 四、需要修正的三项判断
 
-1. **“bit-perfect 差异化”已被抢占。** 之前 P0 的判断是“LMS 轨先做格式锁定证据链”。现在看，EKO / Pawse / Sound Room / Symfonium 都已把真 bit-perfect 做成卖点甚至免费功能。继续把“格式锁定”当卖点，只会暴露 Sonora 不如对手。
+1. **“bit-perfect 差异化”已被抢占。** 之前 P0 的判断是“LMS 轨先做格式锁定证据链”。现在看，EKO / Pawse / Sound Room / Symfonium 都已把真 bit-perfect 做成卖点甚至免费功能。继续把“格式锁定”当卖点，只会暴露 Dorynth 不如对手。
 2. **收费门槛应抬高而非降低。** 之前建议 ¥98 买断 / ¥64 首发。对比 Sound Room ¥328 终身和 Symfonium $7 一次性，¥98 不算贵；但关键是**必须有一个能让人掏钱的独占功能**，目前 `advancedDsp` 就是那个功能，且竞品都在做。
 3. **品牌是推广前置条件。** 与 3.2k star 的同名项目竞争搜索结果，推广投入会被大幅稀释。这是成本最低、收益最确定的一步。
 

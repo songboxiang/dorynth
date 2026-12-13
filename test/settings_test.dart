@@ -2,8 +2,8 @@ import "dart:convert";
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/audio/eq.dart";
-import "package:sonora/core/settings.dart";
+import "package:dorynth/audio/eq.dart";
+import "package:dorynth/core/settings.dart";
 
 void main() {
   group("Navidrome 输出配置持久化", () {
@@ -142,7 +142,7 @@ void main() {
     });
 
     test("SettingsStore 写入后可读回，损坏文件回退默认", () async {
-      final dir = Directory.systemTemp.createTempSync("sonora-settings-test-");
+      final dir = Directory.systemTemp.createTempSync("dorynth-settings-test-");
       addTearDown(() => dir.deleteSync(recursive: true));
       final path = "${dir.path}/settings.json";
       final store = SettingsStore(path: path);

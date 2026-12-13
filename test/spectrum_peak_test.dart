@@ -1,6 +1,6 @@
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/ui/spectrum.dart";
+import "package:dorynth/ui/spectrum.dart";
 
 void main() {
   test("gold peak tip rides the bar until the bar falls away", () {

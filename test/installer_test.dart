@@ -2,7 +2,7 @@ import "dart:convert";
 import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/installer.dart";
+import "package:dorynth/core/installer.dart";
 
 void main() {
   group("备份索引", () {
@@ -61,15 +61,15 @@ void main() {
     test("备份与 manifest 路径固定在用户目录", () {
       expect(
         backupRootFor(UpdateTrack.app, home: "/tmp/fakehome"),
-        "/tmp/fakehome/Library/Application Support/Sonora/Backups/app",
+        "/tmp/fakehome/Library/Application Support/Dorynth/Backups/app",
       );
       expect(
         userCoreManifestPath(home: "/tmp/fakehome"),
-        "/tmp/fakehome/Library/Application Support/Sonora/Core/core-manifest.json",
+        "/tmp/fakehome/Library/Application Support/Dorynth/Core/core-manifest.json",
       );
     });
     test("按创建时间倒序列出有效备份，忽略损坏索引", () {
-      final home = Directory.systemTemp.createTempSync("sonora-install-test-");
+      final home = Directory.systemTemp.createTempSync("dorynth-install-test-");
       addTearDown(() => home.deleteSync(recursive: true));
       final root = Directory(backupRootFor(UpdateTrack.core, home: home.path));
       final older = BackupRecord(

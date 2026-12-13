@@ -38,7 +38,7 @@ class CoreParams {
     this.profile = "bitperfect",
     this.device = "",
     this.deviceName = "",
-    this.playerName = "Sonora-UI",
+    this.playerName = "Dorynth-UI",
     this.latencyMs = 10,
     this.allowResample = false,
     this.rates = "44100-384000",
@@ -118,7 +118,7 @@ class CoreParams {
     profile: (m["profile"] ?? "bitperfect").toString(),
     device: (m["device"] ?? "").toString(),
     deviceName: (m["deviceName"] ?? "").toString(),
-    playerName: (m["playerName"] ?? "Sonora-UI").toString(),
+    playerName: (m["playerName"] ?? "Dorynth-UI").toString(),
     latencyMs: int.tryParse((m["latencyMs"] ?? 10).toString()) ?? 10,
     allowResample:
         m["allowResample"] == true || m["allowResample"].toString() == "true",
@@ -331,19 +331,19 @@ class OpenSubsonicServer {
 }
 
 /// Server type identifiers used both in settings storage and in the add-server dialog.
-class SonoraServerType {
+class DorynthServerType {
   static const String lms = "lms";
   static const String subsonic = "subsonic";
 }
 
 const Map<String, String> serverTypeTitles = <String, String>{
-  SonoraServerType.lms: "LMS 音乐服务器",
-  SonoraServerType.subsonic: "Subsonic REST 服务器",
+  DorynthServerType.lms: "LMS 音乐服务器",
+  DorynthServerType.subsonic: "Subsonic REST 服务器",
 };
 
 const Map<String, String> serverTypeSubtitles = <String, String>{
-  SonoraServerType.lms: "Lyrion / Logitech Media Server",
-  SonoraServerType.subsonic: "Navidrome / OpenSubsonic REST",
+  DorynthServerType.lms: "Lyrion / Logitech Media Server",
+  DorynthServerType.subsonic: "Navidrome / OpenSubsonic REST",
 };
 
 /// One LMS server. The legacy top-level lms* fields are kept as a mirror of
@@ -813,16 +813,16 @@ class AppSettings {
 /// 用户目录下的 JSON 配置；密码只落在本机，不写日志。
 /// Test-only override so widget tests never read or write the developer's real
 /// settings file. Production never sets this.
-String? sonoraSettingsPathOverride;
+String? dorynthSettingsPathOverride;
 
 class SettingsStore {
   SettingsStore({String? path}) : path = path ?? SettingsStore.defaultPath();
 
   static String defaultPath({String? home}) {
-    final override = sonoraSettingsPathOverride;
+    final override = dorynthSettingsPathOverride;
     if (override != null && override.isNotEmpty) return override;
     return "${home ?? Platform.environment["HOME"] ?? ""}"
-        "/Library/Application Support/Sonora/settings.json";
+        "/Library/Application Support/Dorynth/settings.json";
   }
 
   final String path;

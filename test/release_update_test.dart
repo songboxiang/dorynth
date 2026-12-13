@@ -1,14 +1,14 @@
 import "dart:io";
 
-import "package:sonora/core/updates.dart";
+import "package:dorynth/core/updates.dart";
 import "package:flutter_test/flutter_test.dart";
 
 const sampleAtom = '''<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <title>Release notes from sonora</title>
+  <title>Release notes from dorynth</title>
   <entry>
     <id>tag:github.com,2008:Repository/123/v2.15.6</id>
-    <link rel="alternate" type="text/html" href="https://github.com/songboxiang/sonora/releases/tag/v2.15.6"/>
+    <link rel="alternate" type="text/html" href="https://github.com/songboxiang/dorynth/releases/tag/v2.15.6"/>
     <title>v2.15.6</title>
     <content type="html">&lt;p&gt;fix&lt;/p&gt;</content>
   </entry>
@@ -37,11 +37,11 @@ void main() {
   <entry>
     <id>tag:github.com,2008:Repository/123/465849682</id>
     <updated>2026-12-02T05:32:10Z</updated>
-    <link rel="alternate" type="text/html" href="https://github.com/songboxiang/sonora/releases/tag/v2.15.6"/>
-    <title>Sonora 2.15.6+52</title>
+    <link rel="alternate" type="text/html" href="https://github.com/songboxiang/dorynth/releases/tag/v2.15.6"/>
+    <title>Dorynth 2.15.6+52</title>
   </entry>
   <entry>
-    <link rel="alternate" href="https://github.com/songboxiang/sonora/releases/tag/v2.0.18"/>
+    <link rel="alternate" href="https://github.com/songboxiang/dorynth/releases/tag/v2.0.18"/>
     <title>v2.0.18</title>
   </entry>
 </feed>""";
@@ -60,17 +60,17 @@ void main() {
       final urls = appUrlsForTag("v2.15.6");
       expect(
         urls.zip,
-        "https://github.com/songboxiang/sonora/releases/download/v2.15.6/Sonora-2.15.6.zip",
+        "https://github.com/songboxiang/dorynth/releases/download/v2.15.6/Dorynth-2.15.6.zip",
       );
       expect(
         urls.sums,
-        "https://github.com/songboxiang/sonora/releases/download/v2.15.6/SHA256SUMS",
+        "https://github.com/songboxiang/dorynth/releases/download/v2.15.6/SHA256SUMS",
       );
     });
 
     test("is tolerant of a leading v in the filename", () {
       final urls = appUrlsForTag("2.15.7");
-      expect(urls.zip.endsWith("/Sonora-2.15.7.zip"), isTrue);
+      expect(urls.zip.endsWith("/Dorynth-2.15.7.zip"), isTrue);
     });
   });
 

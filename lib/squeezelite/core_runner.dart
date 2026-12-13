@@ -6,7 +6,7 @@ import "../core/settings.dart";
 /// 负责把随 app 打包的 squeezelite 出厂核心复制到用户可写目录并拉起子进程。
 ///
 /// 设计约束：
-/// - 运行时绝不修改自身已签名的 bundle；实际执行的是 ~/Library/Application Support/Sonora/Core/squeezelite。
+/// - 运行时绝不修改自身已签名的 bundle；实际执行的是 ~/Library/Application Support/Dorynth/Core/squeezelite。
 /// - 用户永远不需要手动执行二进制；调用方只需要 [start]。
 /// - 参数构造是纯函数，便于单测；进程副作用集中在这里。
 class CoreRunner {
@@ -14,7 +14,7 @@ class CoreRunner {
     required this.lmsHost,
     this.lmsPort = 9000,
     this.slimPort = 3483,
-    this.playerName = "Sonora",
+    this.playerName = "Dorynth",
     this.device,
     this.mac,
     this.params,
@@ -45,7 +45,7 @@ class CoreRunner {
   /// 实际运行的可升级副本路径。
   static String userCorePath({String? home}) {
     final h = home ?? Platform.environment["HOME"] ?? "";
-    return "$h/Library/Application Support/Sonora/Core/squeezelite";
+    return "$h/Library/Application Support/Dorynth/Core/squeezelite";
   }
 
   /// 寻找随程序打包的出厂核心。
@@ -105,7 +105,7 @@ class CoreRunner {
   }) {
     if (explicit != null && explicit.trim().isNotEmpty) return explicit.trim();
     return macFromSeed(
-      "sonora:${hostname ?? Platform.localHostname}:${user ?? Platform.environment["USER"] ?? ""}",
+      "dorynth:${hostname ?? Platform.localHostname}:${user ?? Platform.environment["USER"] ?? ""}",
     );
   }
 
@@ -116,7 +116,7 @@ class CoreRunner {
   static List<String> buildArgs({
     required String lmsHost,
     int slimPort = 3483,
-    String playerName = "Sonora",
+    String playerName = "Dorynth",
     String? device,
     String? mac,
     CoreParams? params,

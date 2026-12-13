@@ -1,7 +1,7 @@
 part of "main.dart";
 
 // Server / settings management methods, split from the home state.
-extension _SonoraHomeServerMethods on _SonoraHomeState {
+extension _DorynthHomeServerMethods on _DorynthHomeState {
   void _loadActiveServerIntoControllers() {
     final key = _selectedServerKey;
     OpenSubsonicServer? s;
@@ -70,35 +70,35 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: SonoraColors.surface,
-        title: Text(tr("添加服务器"), style: SonoraType.displayOf(17)),
+        backgroundColor: DorynthColors.surface,
+        title: Text(tr("添加服务器"), style: DorynthType.displayOf(17)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
               tr("选择服务器类型"),
-              style: TextStyle(fontSize: 12, color: SonoraColors.text3),
+              style: TextStyle(fontSize: 12, color: DorynthColors.text3),
             ),
             SizedBox(height: 10),
             Card(
               child: ListTile(
                 leading: Icon(Icons.dns_outlined),
                 title: Text(
-                  serverTypeTitles[SonoraServerType.lms] ?? tr("LMS 音乐服务器"),
+                  serverTypeTitles[DorynthServerType.lms] ?? tr("LMS 音乐服务器"),
                 ),
                 subtitle: Text(
                   tr("Lyrion / Logitech Media Server · squeezelite 播放"),
                   style: TextStyle(fontSize: 11),
                 ),
-                onTap: () => Navigator.of(context).pop(SonoraServerType.lms),
+                onTap: () => Navigator.of(context).pop(DorynthServerType.lms),
               ),
             ),
             Card(
               child: ListTile(
                 leading: Icon(Icons.cloud_outlined),
                 title: Text(
-                  serverTypeTitles[SonoraServerType.subsonic] ??
+                  serverTypeTitles[DorynthServerType.subsonic] ??
                       tr("Subsonic REST 服务器"),
                 ),
                 subtitle: Text(
@@ -106,7 +106,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
                   style: TextStyle(fontSize: 11),
                 ),
                 onTap: () =>
-                    Navigator.of(context).pop(SonoraServerType.subsonic),
+                    Navigator.of(context).pop(DorynthServerType.subsonic),
               ),
             ),
           ],
@@ -144,7 +144,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
     required TextEditingController creds,
     required TextEditingController external,
   }) async {
-    if (type == SonoraServerType.lms) {
+    if (type == DorynthServerType.lms) {
       final target = LmsTarget(
         host: host.text.trim(),
         port: int.tryParse(port.text.trim()) ?? 9000,
@@ -242,19 +242,19 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
     } else {
       type = await _pickServerType();
     }
-    if (type != SonoraServerType.lms &&
-        type != SonoraServerType.subsonic) {
+    if (type != DorynthServerType.lms &&
+        type != DorynthServerType.subsonic) {
       return;
     }
     if (!mounted) return;
 
-    final lms = type == SonoraServerType.lms && editingId != null
+    final lms = type == DorynthServerType.lms && editingId != null
         ? _settings.lmsServers.firstWhere(
             (s) => s.id == editingId,
             orElse: () => _settings.lmsServers.first,
           )
         : null;
-    final sub = type == SonoraServerType.subsonic && editingId != null
+    final sub = type == DorynthServerType.subsonic && editingId != null
         ? _settings.servers.firstWhere(
             (s) => s.id == editingId,
             orElse: () => _settings.servers.first,
@@ -265,7 +265,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
       text: lms?.name ?? sub?.name ?? tr("我的音乐服务器"),
     );
     final hostCtrl = TextEditingController(
-      text: type == SonoraServerType.lms
+      text: type == DorynthServerType.lms
           ? (lms?.host ?? "")
           : (sub?.host ?? ""),
     );
@@ -276,15 +276,15 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
       text: lms?.slimPort ?? "3483",
     );
     final userCtrl = TextEditingController(
-      text: type == SonoraServerType.lms ? (lms?.user ?? "") : (sub?.user ?? ""),
+      text: type == DorynthServerType.lms ? (lms?.user ?? "") : (sub?.user ?? ""),
     );
     final passCtrl = TextEditingController(
-      text: type == SonoraServerType.lms
+      text: type == DorynthServerType.lms
           ? (lms?.password ?? "")
           : (sub?.password ?? ""),
     );
     final credsCtrl = TextEditingController(
-      text: type == SonoraServerType.lms
+      text: type == DorynthServerType.lms
           ? (lms?.credsPath ?? "")
           : (sub?.credsPath ?? ""),
     );
@@ -295,10 +295,10 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: SonoraColors.surface,
+        backgroundColor: DorynthColors.surface,
         title: Text(
           "${editingId == null ? tr("添加") : tr("修改")}${serverTypeTitles[type] ?? tr("服务器")}",
-          style: SonoraType.displayOf(17),
+          style: DorynthType.displayOf(17),
         ),
         content: SizedBox(
           width: 420,
@@ -309,7 +309,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
               children: <Widget>[
                 _draftField(tr("服务器名称"), nameCtrl),
                 SizedBox(height: 8),
-                if (type == SonoraServerType.lms) ...<Widget>[
+                if (type == DorynthServerType.lms) ...<Widget>[
                   _draftField(tr("主机（IP 或域名）"), hostCtrl),
                   SizedBox(height: 8),
                   _draftField(tr("JSON-RPC 端口"), portCtrl),
@@ -327,7 +327,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
                 _draftField(tr("密码"), passCtrl, obscure: true),
                 SizedBox(height: 8),
                 _draftField(
-                  type == SonoraServerType.lms
+                  type == DorynthServerType.lms
                       ? tr("旧配置路径（只读导入，可选）")
                       : tr("凭证路径（账号密码为空时读取）"),
                   credsCtrl,
@@ -341,7 +341,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
                       fontSize: 12,
                       color: text.startsWith("连接成功")
                           ? Colors.green.shade700
-                          : SonoraColors.text3,
+                          : DorynthColors.text3,
                     ),
                   ),
                 ),
@@ -392,7 +392,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
     _syncActiveServerFromControllers();
     _syncActiveLmsFromControllers();
     final id = editingId ?? DateTime.now().microsecondsSinceEpoch.toString();
-    if (type == SonoraServerType.lms) {
+    if (type == DorynthServerType.lms) {
       final draft = LmsServer(
         id: id,
         name: nameCtrl.text.trim().isEmpty ? tr("我的 LMS 服务器") : nameCtrl.text.trim(),
@@ -580,7 +580,7 @@ extension _SonoraHomeServerMethods on _SonoraHomeState {
       ..appSumsUrl = _appSumsUrl.text.trim()
       ..coreParams = _coreParams;
     try {
-      if (!sonoraHeadless) await _settingsStore.save(_settings);
+      if (!dorynthHeadless) await _settingsStore.save(_settings);
       _log(
         tr("配置已保存（上次输出设备：{0}）", [_coreParams.device.isEmpty ? tr("默认") : _coreParams.device]),
       );

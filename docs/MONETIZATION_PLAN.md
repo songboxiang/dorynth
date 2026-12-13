@@ -1,4 +1,4 @@
-# Sonora 商业化方案（细化版）
+# Dorynth 商业化方案（细化版）
 
 > 状态：方案文档，不是已实施代码。基于 2026-12-03 的代码与外部数据。
 > 目标：回答「能不能收费、收什么、怎么收、分几步做、每步做什么」。
@@ -47,7 +47,7 @@
 2. **Pro 价值尚未成型**：现有 4 个枚举功能（`advancedDsp` / `cloudSync` / `premiumTheme` / `remoteControl`）都还没有实现，收费页面无内容可卖。
 3. **MIT 的后果**：任何人可以合法 fork 整个仓库并免费商用；收费只能依赖闭源增值模块与持续服务，不能依赖"核心代码授权"。这一点已有隔离设计，但必须接受它。
 4. **单人验证不足**：只有一台 Mac、一个 NAS、一个 LMS/Navidrome 环境；付费用户会遇到各种设备、系统版本、挂载点和网络环境，缺少外部兼容性数据。
-5. **高端对标差距**：Audirvana 的核心卖点是系统级独占输出与 DSP，Roon 的核心是跨设备体验；Sonora 目前两者都没有达到同等水平，¥128 以上的定价需要新价值支撑。
+5. **高端对标差距**：Audirvana 的核心卖点是系统级独占输出与 DSP，Roon 的核心是跨设备体验；Dorynth 目前两者都没有达到同等水平，¥128 以上的定价需要新价值支撑。
 
 ### 1.3 启动收费的触发条件（满足任意两条再进入阶段 3）
 
@@ -93,7 +93,7 @@
 2. 在设置页「关于」里加一个克制的「反馈 / 支持项目」条目，链接到 GitHub Issues 与讨论区。
 3. 每次 Release 的说明里固定放一个"你希望下一个功能是什么"的征集问题。
 4. 去 LMS/Squeezebox 论坛、Navidrome Discussions、Reddit r/audiophile 发**使用帖**（不是销售帖），标题围绕"同时支持 LMS 与 Navidrome 的开源播放器"。
-5. 查重 "Sonora" 商标与同名软件，确认品牌可用性。
+5. 查重 "Dorynth" 商标与同名软件，确认品牌可用性。
 
 **验收**：拿到至少 10 条外部反馈，或 star 数有可见增长；记录用户最想要的功能排序。
 
@@ -123,7 +123,7 @@
    - `license_provider_impl.dart`：实现 `LicenseProvider`，把 entitlement 映射到 `ProFeature`；
    - `activation_api.dart`：HTTPS 激活请求，超时 8 秒，失败不阻断离线使用。
 3. **核心侧最小改动**（公开仓库）：
-   - 在「关于」页加「Sonora Pro」入口：功能说明 + 「输入激活码」输入框 + 当前状态（社区版 / Pro 计划 / 已激活设备数）；
+   - 在「关于」页加「Dorynth Pro」入口：功能说明 + 「输入激活码」输入框 + 当前状态（社区版 / Pro 计划 / 已激活设备数）；
    - 启动时调用 `ProRegistry.install(...)` 的地方只在 **Pro 构建入口**，社区版保持不调用；
    - 所有 Pro 功能入口用 `ProRegistry.isAvailable(feature)` 守卫，未解锁时显示友好说明而非报错。
 4. **测试**：
@@ -162,7 +162,7 @@
 
 操作步骤：
 
-1. 注册 Paddle（Merchant of Record），建两个产品：`Sonora Pro (lifetime)` 与 `Sonora Pro+ (annual)`。
+1. 注册 Paddle（Merchant of Record），建两个产品：`Dorynth Pro (lifetime)` 与 `Dorynth Pro+ (annual)`。
 2. 配置 checkout：网页链接放在 GitHub README 与落地页；**不做 app 内支付**（adhoc 分发不受 App Store IAP 约束，但内购会显著增加复杂度）。
 3. 配 webhook `transaction.completed`：校验签名 → 调服务端 `issuer` 生成激活码 → 邮件发送给买家；记录 `orderId` 与 code 的对应关系以便退款。
 4. 配退款 webhook：标记 code `revoked`，下次刷新时客户端失效（本地保留 7 天宽限）。
@@ -214,7 +214,7 @@
 
 **为什么是这些数字**：
 
-- Audirvana / Roon 是千元级，Sonora 不与之正面竞价，用"轻量、双轨、本地优先"吸引中间层用户。
+- Audirvana / Roon 是千元级，Dorynth 不与之正面竞价，用"轻量、双轨、本地优先"吸引中间层用户。
 - ¥98 买断低于一杯高端咖啡以外的心理门槛（两顿饭钱），配合 14 天退款，决策成本低。
 - 首发 ¥64 是获取前 100 位付费用户的代价，同时换来口碑与反馈，比广告便宜。
 - 订阅只放在有持续成本的云同步上；如果没有 `cloudSync`，不要卖订阅。

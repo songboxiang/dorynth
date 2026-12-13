@@ -13,7 +13,7 @@ class SubsonicAuth {
     required this.user,
     required this.password,
     required this.salt,
-    this.client = "Sonora",
+    this.client = "Dorynth",
   });
 
   /// Subsonic token = md5(password + salt). Password itself is never sent.

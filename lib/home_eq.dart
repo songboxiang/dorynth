@@ -2,7 +2,7 @@ part of "main.dart";
 
 // Parametric EQ entry points plus the dedicated tuning page. The settings tab
 // only keeps a switch and a link: fine fader work needs a full route.
-extension _SonoraHomeEqMethods on _SonoraHomeState {
+extension _DorynthHomeEqMethods on _DorynthHomeState {
   String _eqStatusText() {
     if (!_settings.eqEnabled) return tr("未启用");
     final name = tr(presetLabelFor(_settings.eqBands));
@@ -28,7 +28,7 @@ extension _SonoraHomeEqMethods on _SonoraHomeState {
         padding: const EdgeInsets.only(left: 16, bottom: 6),
         child: Text(
           tr("当前：{0}", [_eqStatusText()]),
-          style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+          style: TextStyle(fontSize: 11, color: DorynthColors.text3),
         ),
       ),
       Align(
@@ -41,7 +41,7 @@ extension _SonoraHomeEqMethods on _SonoraHomeState {
       ),
       Text(
         tr("LMS 模式由 squeezelite 在服务器端解码，无法使用本机 PEQ；频谱可由 -v 旁路读取。"),
-        style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+        style: TextStyle(fontSize: 11, color: DorynthColors.text3),
       ),
     ];
   }
@@ -161,8 +161,8 @@ class _EqStudioPageState extends State<_EqStudioPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: sonoraBackLeading(),
-        title: Text(tr("均衡器调音台"), style: SonoraType.displayOf(17)),
+        leading: dorynthBackLeading(),
+        title: Text(tr("均衡器调音台"), style: DorynthType.displayOf(17)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -172,11 +172,11 @@ class _EqStudioPageState extends State<_EqStudioPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(tr("10 段图形均衡器"), style: SonoraType.displayOf(17)),
+                Text(tr("10 段图形均衡器"), style: DorynthType.displayOf(17)),
                 SizedBox(height: 6),
                 Text(
                   tr("上下拖动推子微调，每格 0.25 dB；左侧刻度与推子上的数值显示实际增益。"),
-                  style: TextStyle(fontSize: 12, color: SonoraColors.text3),
+                  style: TextStyle(fontSize: 12, color: DorynthColors.text3),
                 ),
                 SizedBox(height: 8),
                 SwitchListTile(
@@ -233,7 +233,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                   tr("当前：{0}", [_statusText]),
                   style: TextStyle(
                     fontSize: 11,
-                    color: SonoraColors.text2,
+                    color: DorynthColors.text2,
                   ),
                 ),
                 SizedBox(height: 10),
@@ -241,7 +241,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                 SizedBox(height: 10),
                 Text(
                   tr("量程 ±12 dB，0 dB 为平直；A/B 旁通可立即对比原始声音。LMS 由服务器端解码，EQ 对其无效。"),
-                  style: TextStyle(fontSize: 11, color: SonoraColors.text3),
+                  style: TextStyle(fontSize: 11, color: DorynthColors.text3),
                 ),
               ],
             ),
@@ -255,7 +255,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: SonoraColors.surface,
+        color: DorynthColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
       child: SingleChildScrollView(
@@ -284,7 +284,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                             db > 0 ? "+${db.round()}" : "${db.round()}",
                             style: const TextStyle(
                               fontSize: 9,
-                              color: SonoraColors.text3,
+                              color: DorynthColors.text3,
                             ),
                           ),
                         ),
@@ -296,8 +296,8 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                         height: 1,
                         child: Container(
                           color: db == 0
-                              ? SonoraColors.gold.withValues(alpha: 0.6)
-                              : SonoraColors.text3,
+                              ? DorynthColors.gold.withValues(alpha: 0.6)
+                              : DorynthColors.text3,
                         ),
                       ),
                     ],
@@ -328,14 +328,14 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                               "${_bands[i].gainDb >= 0 ? '+' : ''}${_bands[i].gainDb.toStringAsFixed(2)}",
                               style: const TextStyle(
                                 fontSize: 13,
-                                color: SonoraColors.gold,
+                                color: DorynthColors.gold,
                               ),
                             ),
                             const Text(
                               "dB",
                               style: TextStyle(
                                 fontSize: 9,
-                                color: SonoraColors.text3,
+                                color: DorynthColors.text3,
                               ),
                             ),
                           ],
@@ -377,14 +377,14 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                               _eqFrequencyLabel(_bands[i].frequency),
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: SonoraColors.text2,
+                                color: DorynthColors.text2,
                               ),
                             ),
                             const Text(
                               "Hz",
                               style: TextStyle(
                                 fontSize: 9,
-                                color: SonoraColors.text3,
+                                color: DorynthColors.text3,
                               ),
                             ),
                           ],
@@ -411,8 +411,8 @@ class _EqGridPainter extends CustomPainter {
     for (final db in _eqTicks) {
       final paint = Paint()
         ..color = db == 0
-            ? SonoraColors.gold.withValues(alpha: 0.24)
-            : SonoraColors.line.withValues(alpha: 0.75)
+            ? DorynthColors.gold.withValues(alpha: 0.24)
+            : DorynthColors.line.withValues(alpha: 0.75)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1;
       final y = yForDb(db);
@@ -473,7 +473,7 @@ class _EqFaderPainter extends CustomPainter {
       Offset(cx, top),
       Offset(cx, bottom),
       Paint()
-        ..color = SonoraColors.surface2
+        ..color = DorynthColors.surface2
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6
         ..strokeCap = StrokeCap.round,
@@ -490,7 +490,7 @@ class _EqFaderPainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[SonoraColors.primary, SonoraColors.primaryDark],
+          colors: <Color>[DorynthColors.primary, DorynthColors.primaryDark],
         ).createShader(Rect.fromLTWH(cx - 3, low, 6, high - low))
         ..style = PaintingStyle.stroke
         ..strokeWidth = 4
@@ -505,11 +505,11 @@ class _EqFaderPainter extends CustomPainter {
       thumb.shift(const Offset(0, 1)),
       Paint()..color = Colors.black.withValues(alpha: 0.35),
     );
-    canvas.drawRRect(thumb, Paint()..color = SonoraColors.surface2);
+    canvas.drawRRect(thumb, Paint()..color = DorynthColors.surface2);
     canvas.drawRRect(
       thumb,
       Paint()
-        ..color = SonoraColors.gold.withValues(alpha: 0.9)
+        ..color = DorynthColors.gold.withValues(alpha: 0.9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
@@ -517,7 +517,7 @@ class _EqFaderPainter extends CustomPainter {
       Offset(cx - 12, thumbY),
       Offset(cx + 12, thumbY),
       Paint()
-        ..color = SonoraColors.gold.withValues(alpha: 0.9)
+        ..color = DorynthColors.gold.withValues(alpha: 0.9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );

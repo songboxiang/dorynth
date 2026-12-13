@@ -3,9 +3,9 @@
 import "dart:convert";
 import "dart:io";
 
-import "package:sonora/core/services.dart";
-import "package:sonora/core/settings.dart";
-import "package:sonora/navidrome/subsonic.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/navidrome/subsonic.dart";
 
 Future<void> main() async {
   final out = <String, dynamic>{};

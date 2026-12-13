@@ -3,8 +3,8 @@ import FlutterMacOS
 
 /// AppKit-level key interception. Flutter never receives Escape while native
 /// full screen owns it, and media keys are system-defined NSEvents.
-@objc(SonoraApplication)
-final class SonoraApplication: NSApplication {
+@objc(DorynthApplication)
+final class DorynthApplication: NSApplication {
   override func sendEvent(_ event: NSEvent) {
     // Focus mode owns Escape: leave focus mode but stay in full screen.
     // Swallowing here prevents AppKit from exiting native full screen.

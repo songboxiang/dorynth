@@ -6,7 +6,7 @@ import "package:sqflite_common_ffi/sqflite_ffi.dart";
 /// Test hook. Production lives in Application Support, next to settings.json:
 /// the app always owns that directory, so the mirror cannot fail to open
 /// because of a stale root-owned Caches folder. Deleting it forces a re-sync.
-String? sonoraLibraryDbPathOverride;
+String? dorynthLibraryDbPathOverride;
 
 const int libraryDbSchemaVersion = 1;
 
@@ -124,8 +124,8 @@ class LibraryDb {
 
   String get path =>
       _explicitPath ??
-      sonoraLibraryDbPathOverride ??
-      "${Platform.environment["HOME"] ?? ""}/Library/Application Support/Sonora/LibraryMirror/library.sqlite";
+      dorynthLibraryDbPathOverride ??
+      "${Platform.environment["HOME"] ?? ""}/Library/Application Support/Dorynth/LibraryMirror/library.sqlite";
 
   Future<Database> _database() async {
     final existing = _db;

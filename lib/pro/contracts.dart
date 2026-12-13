@@ -1,4 +1,4 @@
-// Open-source side of the Sonora core/pro isolation boundary.
+// Open-source side of the Dorynth core/pro isolation boundary.
 //
 // The core may depend ONLY on these abstract contracts and the tiny registry.
 // Commercial implementations live in `pro/` (git-ignored) and are wired in at

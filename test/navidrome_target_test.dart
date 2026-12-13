@@ -1,14 +1,14 @@
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/services.dart";
-import "package:sonora/navidrome/subsonic.dart";
-import "package:sonora/lyrics/online.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/navidrome/subsonic.dart";
+import "package:dorynth/lyrics/online.dart";
 
 void main() {
   const auth = SubsonicAuth(
     user: "u",
     password: "p",
     salt: "s",
-    client: "Sonora",
+    client: "Dorynth",
   );
 
   test("NavidromeTarget 内网地址默认 http", () {

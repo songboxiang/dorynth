@@ -1,10 +1,10 @@
 import "package:flutter_test/flutter_test.dart";
-import "package:sonora/core/updates.dart";
+import "package:dorynth/core/updates.dart";
 
 const atomXml = '<feed xmlns="http://www.w3.org/2005/Atom">'
-    '<title>Sonora Releases</title>'
+    '<title>Dorynth Releases</title>'
     '<entry><title>v2.1.0</title>'
-    '<link href="https://github.com/songboxiang/sonora/releases/tag/v2.1.0"/>'
+    '<link href="https://github.com/songboxiang/dorynth/releases/tag/v2.1.0"/>'
     '<content type="html">release one&lt;br/&gt;release two</content></entry>'
     '<entry><title>v2.0.18</title><content>older notes</content></entry>'
     '</feed>';
@@ -20,8 +20,8 @@ const rssXml = '<rss><channel><item>'
     '</item><item><title><![CDATA[README.txt]]></title></item>'
     '</channel></rss>';
 
-const sumsText = '592da3254ac0530dd3d1e7d45d76311ffffa8a11e48865ec6830bffb850793a4  Sonora-2.1.0.zip\n'
-    '579a56e028400ac99df8dd2abd67089d44e5f5e04eda7020bcfbd9e274bfb826  Sonora-2.1.0.dmg\n';
+const sumsText = '592da3254ac0530dd3d1e7d45d76311ffffa8a11e48865ec6830bffb850793a4  Dorynth-2.1.0.zip\n'
+    '579a56e028400ac99df8dd2abd67089d44e5f5e04eda7020bcfbd9e274bfb826  Dorynth-2.1.0.dmg\n';
 
 void main() {
   group("主体版本与发布说明", () {
@@ -65,7 +65,7 @@ void main() {
   group("SHA256SUMS 与 hash 校验", () {
     test("解析文件名与 hash", () {
       final m = parseSha256Sums(sumsText);
-      expect(m["Sonora-2.1.0.zip"],
+      expect(m["Dorynth-2.1.0.zip"],
           "592da3254ac0530dd3d1e7d45d76311ffffa8a11e48865ec6830bffb850793a4");
       expect(m.length, 2);
     });

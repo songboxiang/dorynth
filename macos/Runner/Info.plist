@@ -25,10 +25,10 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Sonora 需要连接局域网内的 LMS 与 Navidrome 服务器以播放和控制音乐。</string>
+	<string>Dorynth 需要连接局域网内的 LMS 与 Navidrome 服务器以播放和控制音乐。</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
-	<string>SonoraApplication</string>
+	<string>DorynthApplication</string>
 </dict>
 </plist>

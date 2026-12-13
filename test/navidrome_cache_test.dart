@@ -2,15 +2,15 @@ import "dart:io";
 
 import "package:flutter_test/flutter_test.dart";
 
-import "package:sonora/core/settings.dart";
-import "package:sonora/navidrome/cache.dart";
+import "package:dorynth/core/settings.dart";
+import "package:dorynth/navidrome/cache.dart";
 
 void main() {
   late Directory dir;
   late NavidromeCache cache;
 
   setUp(() {
-    dir = Directory.systemTemp.createTempSync("sonora_cache_test_");
+    dir = Directory.systemTemp.createTempSync("dorynth_cache_test_");
     cache = NavidromeCache(directory: dir);
   });
 

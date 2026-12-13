@@ -2,7 +2,7 @@ part of "main.dart";
 
 // Playback transport control methods (play/pause/seek/volume/sync),
 // split from the home state.
-extension _SonoraHomeTransportMethods on _SonoraHomeState {
+extension _DorynthHomeTransportMethods on _DorynthHomeState {
   void _handleMute() {
     if (!mounted) return;
     if (_volume > 0) {
@@ -129,14 +129,14 @@ extension _SonoraHomeTransportMethods on _SonoraHomeState {
   /// startup auto-restore must connect, register a player, load albums and
   /// issue a play command on the first track of the first album.
   Future<void> _verifyLmsAutoPlay() async {
-    sonoraHeadless = true;
+    dorynthHeadless = true;
     // Headless verification always exercises the LMS track, regardless of the
     // library persisted on this machine. It never writes settings.
     _activeLibrary = "lms";
     _source = "lms";
     // Cover enrichment issues ~60 songinfo requests; skip it in this check so
     // the play path can be verified quickly.
-    sonoraSkipCoverEnrichment = true;
+    dorynthSkipCoverEnrichment = true;
     await _autoRestoreLibrary();
     if (_target == null || _playerId == null) {
       _log("LMS 验证失败：未连接或无播放器");
@@ -316,10 +316,10 @@ extension _SonoraHomeTransportMethods on _SonoraHomeState {
     if (diag == null) return;
     try {
       final base = Platform.environment["HOME"] ?? ".";
-      final dir = Directory("$base/Library/Application Support/Sonora/Diagnostics");
+      final dir = Directory("$base/Library/Application Support/Dorynth/Diagnostics");
       if (!dir.existsSync()) await dir.create(recursive: true);
       final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r"[:.]"), "-");
-      final file = File("${dir.path}/sonora-audio-$stamp.txt");
+      final file = File("${dir.path}/dorynth-audio-$stamp.txt");
       await file.writeAsString(diag.reportText);
       _log("诊断报告已导出：${file.path}");
     } catch (e) {
@@ -406,7 +406,7 @@ extension _SonoraHomeTransportMethods on _SonoraHomeState {
       user: user,
       password: pass,
       salt: DateTime.now().microsecondsSinceEpoch.toString(),
-      client: "Sonora",
+      client: "Dorynth",
     );
   }
 
@@ -451,9 +451,9 @@ extension _SonoraHomeTransportMethods on _SonoraHomeState {
       SnackBar(
         content: Text(
           message,
-          style: const TextStyle(fontSize: 12, color: SonoraColors.text),
+          style: const TextStyle(fontSize: 12, color: DorynthColors.text),
         ),
-        backgroundColor: SonoraColors.panel.withValues(alpha: 0.82),
+        backgroundColor: DorynthColors.panel.withValues(alpha: 0.82),
         duration: const Duration(milliseconds: 900),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -472,7 +472,7 @@ extension _SonoraHomeTransportMethods on _SonoraHomeState {
           icon: Icon(
             _modeIcons[mode],
             size: compact ? 20 : 22,
-            color: active ? SonoraColors.primary : SonoraColors.text3,
+            color: active ? DorynthColors.primary : DorynthColors.text3,
           ),
           tooltip: tr(mode.label),
           onPressed: () async {

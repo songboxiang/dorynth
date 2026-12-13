@@ -4,9 +4,9 @@
 import "dart:convert";
 import "dart:io";
 
-import "package:sonora/core/installer.dart";
-import "package:sonora/core/services.dart";
-import "package:sonora/core/updates.dart";
+import "package:dorynth/core/installer.dart";
+import "package:dorynth/core/services.dart";
+import "package:dorynth/core/updates.dart";
 
 const coreRssUrl =
     "https://sourceforge.net/projects/lmsclients/rss?path=/squeezelite/osx/m1";
@@ -31,15 +31,15 @@ Future<void> run(String exe, List<String> args) async {
 
 Future<void> main(List<String> args) async {
   final opt = parseArgs(args);
-  final tmp = Directory.systemTemp.createTempSync("sonora-upgrade-e2e-");
+  final tmp = Directory.systemTemp.createTempSync("dorynth-upgrade-e2e-");
   final home = opt["home"] ?? tmp.path;
   final repo = Directory.current.path;
-  final zip = opt["zip"] ?? "$repo/dist/Sonora-2.3.0.zip";
+  final zip = opt["zip"] ?? "$repo/dist/Dorynth-2.3.0.zip";
   final sums = opt["sums"] ?? "$repo/dist/SHA256SUMS";
-  final appTarget = opt["app-target"] ?? "${tmp.path}/Applications/Sonora.app";
+  final appTarget = opt["app-target"] ?? "${tmp.path}/Applications/Dorynth.app";
   final coreTarget =
       opt["core-target"] ??
-      "$home/Library/Application Support/Sonora/Core/squeezelite";
+      "$home/Library/Application Support/Dorynth/Core/squeezelite";
   final doCore = opt["core"] != "0";
   final steps = <Map<String, dynamic>>[];
   final out = <String, dynamic>{
@@ -75,7 +75,7 @@ Future<void> main(List<String> args) async {
 
     final seedDir = "${tmp.path}/seed-app";
     await run("ditto", ["-x", "-k", zip, seedDir]);
-    final seedApp = "$seedDir/Sonora.app";
+    final seedApp = "$seedDir/Dorynth.app";
     final plist = File("$seedApp/Contents/Info.plist");
     final originalPlist = plist.readAsStringSync();
     final newVersion = parseInfoPlistVersion(originalPlist);
@@ -145,7 +145,7 @@ Future<void> main(List<String> args) async {
       if (asset == null) throw Exception("核心 RSS 解析失败");
       final verified = await verifyCoreArchive(
         release: asset,
-        cacheDir: "$home/Library/Caches/Sonora/updates/core/e2e",
+        cacheDir: "$home/Library/Caches/Dorynth/updates/core/e2e",
         extractBinary: true,
         onLog: log,
       );

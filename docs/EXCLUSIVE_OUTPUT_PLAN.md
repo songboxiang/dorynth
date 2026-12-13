@@ -1,6 +1,6 @@
-# Sonora 真独占（bit-perfect）输出方案路径
+# Dorynth 真独占（bit-perfect）输出方案路径
 
-> 目标：让 Sonora 在支持的用户机上做到「音频数据不经系统 SRC / 不被系统混音改写，
+> 目标：让 Dorynth 在支持的用户机上做到「音频数据不经系统 SRC / 不被系统混音改写，
 > 按曲目原始采样率与位深送达 DAC」，并提供可验证的诊断证据。
 > 本文只给路径与分期，不含对播放核心的改动。
 
@@ -46,7 +46,7 @@ Dart 的 `init()` 没有暴露 `ma_device` 的独占/格式协商参数。所以
 
 - miniaudio 原生支持 WASAPI exclusive。路径：`ma_device` 指定 `wasapi.exclusive = true`，
   并把设备格式设为源格式（16/24/32 bit, 采样率）。
-- Sonora 需要：把flutter_soloud的 Windows 原生后端打上开关补丁（或等待上游支持），
+- Dorynth 需要：把flutter_soloud的 Windows 原生后端打上开关补丁（或等待上游支持），
   在 Dart 层加 `exclusive: true` 参数透传；设置页在检测到 Windows 时才显示独占开关。
 - 这是三端里**技术收益最明确**的一端，但需要先做 Windows 移植（见第 4 节路线）。
 
