@@ -8,7 +8,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-export PATH=/opt/homebrew/bin:$PATH
+# Flutter 3.50.1 lives in the Homebrew cask prefix; keep /opt/homebrew/bin
+# for hdiutil/swift helpers but prefer the cask's flutter binary.
+export PATH=/opt/homebrew/share/flutter/bin:/opt/homebrew/bin:$PATH
 
 SKIP_BUILD=0
 for a in "$@"; do [ "$a" = "--no-build" ] && SKIP_BUILD=1; done
@@ -104,7 +106,18 @@ step "7/7 生成归档 zip + dmg + SHA256SUMS"
 ZIP="$DIST/Dorynth-$VERSION.zip"
 DMG="$DIST/Dorynth-$VERSION.dmg"
 ditto -c -k --keepParent "$APP_OUT" "$ZIP" || fail "zip 失败"
-hdiutil create -volname "Dorynth $VERSION" -srcfolder "$APP_OUT" -ov -format UDZO "$DMG" >/dev/null || fail "dmg 失败"
+# Branded DMG with a drag-to-Applications guide background. dmgbuild writes
+# .DS_Store (icon positions + background) so the layout is reproducible in a
+# headless build; fallback to plain hdiutil if dmgbuild is unavailable.
+export DMG_APP_PATH="$APP_OUT"
+export DMG_BACKGROUND="$ROOT/tool/dmg_background.png"
+export DMG_VOLNAME="Dorynth $VERSION"
+if python3 -m dmgbuild -s "$ROOT/tool/dmg_settings.py" "Dorynth $VERSION" "$DMG" >/dev/null 2>&1; then
+  echo "dmg: branded background applied"
+else
+  echo "dmgbuild unavailable, falling back to plain DMG" >&2
+  hdiutil create -volname "Dorynth $VERSION" -srcfolder "$APP_OUT" -ov -format UDZO "$DMG" >/dev/null || fail "dmg 失败"
+fi
 xattr -d com.apple.quarantine "$ZIP" "$DMG" 2>/dev/null || true
 ( cd "$DIST" && shasum -a 256 "Dorynth-$VERSION.zip" "Dorynth-$VERSION.dmg" > SHA256SUMS )
 cat "$DIST/SHA256SUMS"

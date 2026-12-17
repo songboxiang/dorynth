@@ -33,6 +33,10 @@ class LmsVisReader {
   Timer? _timer;
   int _fd = -1;
   Pointer<Void> _addr = nullptr;
+  // Consecutive frames where the writer held the shm lock. If this stays high
+  // the segment is stale (core exited mid-write); we drop and remap it instead
+  // of letting the UI spin forever on a lock nobody will release.
+  int _lockFailures = 0;
 
   static const int _oRdwr = 2;
   static const int _protRead = 1;
@@ -131,7 +135,20 @@ class LmsVisReader {
       final available = bufSize ~/ 2;
       final frames = available < _fftFrames ? available : _fftFrames;
       final mono = Float32List(frames);
-      if (_Native.rdlock(_addr) != 0) return;
+      // CRITICAL: use the non-blocking read lock. A blocking rdlock here runs
+      // on the UI isolate every 12ms; if squeezelite dies while holding the
+      // write lock, the whole UI freezes while audio keeps playing in the
+      // native engine. tryrdlock never waits - we simply skip this frame.
+      if (_Native.tryrdlock(_addr) != 0) {
+        _lockFailures++;
+        // ~1s of consecutive lock failures => stale segment, remap it.
+        if (_lockFailures > 80) {
+          _close();
+          _lockFailures = 0;
+        }
+        return;
+      }
+      _lockFailures = 0;
       try {
         for (var j = 0; j < frames; j++) {
           final back = 2 * (frames - j);
@@ -199,7 +216,7 @@ class _Native {
   static late final _MmapDart mmap;
   static late final _MunmapDart munmap;
   static late final _CloseDart closeFd;
-  static late final _LockDart rdlock;
+  static late final _LockDart tryrdlock;
   static late final _LockDart unlock;
 
   static void ensure() {
@@ -209,8 +226,10 @@ class _Native {
     mmap = lib.lookupFunction<_MmapNative, _MmapDart>("mmap");
     munmap = lib.lookupFunction<_MunmapNative, _MunmapDart>("munmap");
     closeFd = lib.lookupFunction<_CloseNative, _CloseDart>("close");
-    rdlock = lib.lookupFunction<_LockNative, _LockDart>(
-      "pthread_rwlock_rdlock",
+    // Non-blocking variant: returns EBUSY immediately instead of parking the
+    // calling (UI) thread on a writer that may never unlock.
+    tryrdlock = lib.lookupFunction<_LockNative, _LockDart>(
+      "pthread_rwlock_tryrdlock",
     );
     unlock = lib.lookupFunction<_LockNative, _LockDart>(
       "pthread_rwlock_unlock",

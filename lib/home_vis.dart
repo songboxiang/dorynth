@@ -1,5 +1,17 @@
 part of "main.dart";
 
+/// One-shot action feedback shown above the LMS control buttons. A tap must
+/// always produce a visible, unambiguous acknowledgement: a spinner while the
+/// work runs, then a success or failure line. Without this, "Stop Core" and
+/// "Connect" looked like no-ops on slower machines.
+class _ActionFeedback {
+  const _ActionFeedback(this.label, this.phase, [this.detail = ""]);
+  final String label;
+  // 0 = running, 1 = success, 2 = failure
+  final int phase;
+  final String detail;
+}
+
 /// LMS visualization lifecycle and settings widget.
 ///
 /// Kept in its own part so main.dart stays below the split threshold. The
@@ -28,6 +40,68 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
       }
       if (!done.isCompleted) done.complete();
     }
+  }
+
+  /// Show an immediate "working" banner, then resolve it to success/failure.
+  /// Settings is a pushed route rebuilt only by [_settingsRevision], so every
+  /// feedback change must bump it (setState here alone won't repaint it).
+  void _actionStart(String label) {
+    _actionFeedback = _ActionFeedback(label, 0);
+    if (mounted) setState(() {});
+    _settingsRevision.value++;
+  }
+
+  void _actionDone(String label, [String detail = ""]) {
+    _actionFeedback = _ActionFeedback(label, 1, detail);
+    if (mounted) setState(() {});
+    _settingsRevision.value++;
+  }
+
+  void _actionFail(String label, String detail) {
+    _actionFeedback = _ActionFeedback(label, 2, detail);
+    if (mounted) setState(() {});
+    _settingsRevision.value++;
+  }
+
+  Widget _actionFeedbackWidget() {
+    final fb = _actionFeedback;
+    if (fb == null) return const SizedBox.shrink();
+    final running = fb.phase == 0;
+    final ok = fb.phase == 1;
+    final color = running
+        ? DorynthColors.primary
+        : (ok ? const Color(0xFF7FB77E) : const Color(0xFFE07A6C));
+    final icon = ok ? Icons.check_circle_outline : Icons.error_outline;
+    final text = running
+        ? tr("正在{0}…", [fb.label])
+        : (ok
+            ? tr("{0}成功", [fb.label])
+            : tr("{0}失败：{1}", [fb.label, fb.detail]));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: <Widget>[
+          if (running)
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: color,
+              ),
+            )
+          else
+            Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _startLmsVis(String mac, {bool force = false}) {

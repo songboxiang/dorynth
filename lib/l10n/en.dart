@@ -494,4 +494,13 @@ const Map<String, String> enStrings = <String, String>{
   "随机播放": "Shuffle",
   "切换完成 · {0}": "Switched to {0}",
   "切换完成": "Switch complete",
+  "正在{0}…": "Working on {0}…",
+  "{0}成功": "{0} · done",
+  "{0}失败：{1}": "{0} failed: {1}",
+  "路径为空": "Empty path",
+  "未知错误": "Unknown error",
+  "版本 {0}": "v{0}",
+  "仍在运行": "still running",
+  "找不到核心程序": "core binary not found",
+  "找到 {0} 个设备": "{0} device(s) found",
 };

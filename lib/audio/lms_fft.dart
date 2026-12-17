@@ -7,6 +7,30 @@ import "dart:typed_data";
 /// Uses the same Blackman window as SoLoud's analyzer so both libraries
 /// resolve the same frequency bins. Output is normalized magnitudes;
 /// [fftToBars] in audio/quality.dart turns them into 32 display bars.
+
+// The window coefficients are constant for a given length. Recomputing two
+// cos() calls per sample at 12ms intervals burned ~340k trig ops/sec on the
+// UI isolate and made weaker machines stutter. Cache them per length.
+final Map<int, Float64List> _windowCache = <int, Float64List>{};
+
+Float64List _blackmanWindow(int n) {
+  final cached = _windowCache[n];
+  if (cached != null) return cached;
+  const alpha = 0.16;
+  const a0 = 0.5 * (1 - alpha);
+  const a1 = 0.5;
+  const a2 = 0.5 * alpha;
+  final denom = n - 1;
+  final w = Float64List(n);
+  for (var i = 0; i < n; i++) {
+    w[i] = a0 -
+        a1 * math.cos(2 * math.pi * i / denom) +
+        a2 * math.cos(4 * math.pi * i / denom);
+  }
+  _windowCache[n] = w;
+  return w;
+}
+
 Float32List lmsSpectrum(Float32List mono, {bool window = true}) {
   var n = mono.length;
   if (n < 16) return Float32List(0);
@@ -21,18 +45,9 @@ Float32List lmsSpectrum(Float32List mono, {bool window = true}) {
   final re = Float64List(n);
   final im = Float64List(n);
   // Blackman(alpha=0.16), identical to flutter_soloud's analyzer window.
-  const alpha = 0.16;
-  const a0 = 0.5 * (1 - alpha);
-  const a1 = 0.5;
-  const a2 = 0.5 * alpha;
-  final denom = n - 1;
+  final coeffs = window ? _blackmanWindow(n) : null;
   for (var i = 0; i < n; i++) {
-    final w = window
-        ? a0 -
-            a1 * math.cos(2 * math.pi * i / denom) +
-            a2 * math.cos(4 * math.pi * i / denom)
-        : 1.0;
-    re[i] = mono[i] * w;
+    re[i] = mono[i] * (coeffs != null ? coeffs[i] : 1.0);
   }
 
   // Bit-reversal permutation.

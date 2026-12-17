@@ -261,6 +261,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   /// Latest generated audio-path diagnostic.
   AudioDiagnostic? _audioDiagnostic;
   bool _busy = false;
+  /// Visible acknowledgement for one-shot control buttons (connect/stop/etc).
+  _ActionFeedback? _actionFeedback;
   String _lmsVersion = "-";
   int _playerCount = -1;
   String _coreStatus = tr("未启动");
@@ -767,10 +769,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   void _importLmsCreds() {
+    final label = tr("导入凭证");
+    _actionStart(label);
     final path = _lmsCreds.text.trim();
     final c = readCreds(path);
     if (c.isEmpty) {
       _log("凭证文件为空或不存在：$path");
+      _actionFail(label, path.isEmpty ? tr("路径为空") : path);
       return;
     }
     final host = c["lms_host"];
@@ -784,6 +789,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final pass = c["lms_pass"] ?? c["pass"] ?? c["password"];
     if (pass != null && pass.isNotEmpty) _pass.text = pass;
     _log("已从本地配置导入连接参数（密码未显示）");
+    _actionDone(label, "${_host.text.trim()}:${_port.text.trim()}");
   }
 
   CoreParams _collectParamsFromFields() {
@@ -1004,6 +1010,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     return <Widget>[
       Text(tr("服务器配置"), style: TextStyle(fontWeight: FontWeight.bold)),
       SizedBox(height: 6),
+      _actionFeedbackWidget(),
       _field(tr("服务器名称"), _lmsNameCtrl),
       _field(tr("主机"), _host),
       _field(tr("JSON-RPC 端口"), _port),
@@ -2195,6 +2202,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _scanOutputDevices() async {
+    final label = tr("扫描设备");
+    _actionStart(label);
     var core = CoreRunner.userCorePath();
     if (!File(core).existsSync()) {
       final bundled = CoreRunner.bundledCorePath();
@@ -2202,6 +2211,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     }
     if (!File(core).existsSync()) {
       _log("找不到核心二进制，无法扫描输出设备");
+      _actionFail(label, tr("找不到核心程序"));
       return;
     }
     try {
@@ -2224,8 +2234,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         }
       });
       _log("扫描到 ${devices.length} 个输出设备");
+      _actionDone(label, tr("找到 {0} 个设备", [devices.length]));
     } catch (e) {
       _log("设备扫描失败 ${e.toString().split("\n").first}");
+      _actionFail(label, e.toString().split("\n").first);
     }
   }
 
@@ -2451,6 +2463,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _connect() async {
+    final label = tr("连接并自动拉起核心");
+    _actionStart(label);
     setState(() => _busy = true);
     try {
       await _audio?.stop();
@@ -2486,16 +2500,24 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       setState(() => _lmsVersion = info.version.isEmpty ? "-" : info.version);
       if (!info.reachable) {
         _log("LMS 不可达：${info.error ?? '未知错误'}");
+        _actionFail(label, info.error ?? tr("未知错误"));
         return;
       }
       _log("LMS 已连接，版本 ${info.version}");
       // Core startup waits up to 15s for the player to register with LMS.
-      // Keep it off the switch path so UI stays responsive.
+      // Keep it off the switch path so UI stays responsive. The feedback bar
+      // resolves when the core is actually up, so the tap is acknowledged.
       unawaited(() async {
         try {
           await _startCore(target);
+          if (mounted) {
+            _actionDone(label, tr("版本 {0}", [info.version]));
+          }
         } catch (e) {
           _log("后台启动核心失败 ${e.toString().split('\n').first}");
+          if (mounted) {
+            _actionFail(label, e.toString().split('\n').first);
+          }
         }
       }());
     } finally {
@@ -2579,7 +2601,14 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _stopCore() => _withCoreTransition(_stopCoreUnlocked);
+  Future<void> _stopCore() async {
+    final label = tr("停止核心");
+    _actionStart(label);
+    await _withCoreTransition(_stopCoreUnlocked);
+    if (mounted) {
+      _actionDone(label, _runner == null ? "" : tr("仍在运行"));
+    }
+  }
 
   Future<void> _stopCoreUnlocked() async {
     _timer?.cancel();

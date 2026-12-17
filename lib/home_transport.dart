@@ -294,6 +294,8 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
 
   /// Generate (but do not yet export) a bit-perfect audit from live state.
   void _runAudioDiagnostic() {
+    final label = tr("验证输出链路");
+    _actionStart(label);
     final diag = buildAudioDiagnostic(
       params: _coreParams,
       audio: _audioInfo ?? const AudioInfo(),
@@ -304,6 +306,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
       isLms: _source != "navidrome",
     );
     setState(() => _audioDiagnostic = diag);
+    _actionDone(label, tr("可信度 {0} / 100", [diag.score]));
     // The diagnostic screen is a separate route listening on this notifier;
     // a plain setState here would not rebuild it.
     _settingsRevision.value++;

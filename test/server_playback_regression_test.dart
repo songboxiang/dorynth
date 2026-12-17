@@ -81,7 +81,10 @@ void main() {
     expect(vis, contains("if (_coreBusy) return;"));
     expect(vis, contains("await _withCoreTransition"));
     expect(mainSource, contains("Future<void> _startCore(LmsTarget target) =>"));
-    expect(mainSource, contains("Future<void> _stopCore() =>"));
+    // _stopCore now resolves its feedback banner after the serialized
+    // transition; the important contract is that it still routes through
+    // _withCoreTransition (which owns the _coreTransition queue).
+    expect(mainSource, contains("await _withCoreTransition(_stopCoreUnlocked);"));
     expect(mainSource, contains("await _coreTransition;"));
     expect(runner, contains("visualization: visualization,"));
   });

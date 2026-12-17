@@ -1,3 +1,4 @@
+import "dart:io";
 import "dart:math";
 import "dart:typed_data";
 
@@ -37,6 +38,24 @@ void main() {
       final fft = lmsSpectrum(Float32List(3000), window: false);
       expect(fft.length, 1024);
       expect(fft.every((v) => v.isFinite), isTrue);
+    });
+  });
+
+  group("LMS 频谱 UI 线程安全（防卡死回归）", () {
+    test("reader 使用非阻塞锁，不在 UI isolate 等待 writer", () {
+      final reader = File("lib/squeezelite/vis_reader.dart").readAsStringSync();
+      expect(reader, contains("pthread_rwlock_tryrdlock"));
+      // The blocking variant must never be looked up/called from the UI tick.
+      expect(reader, isNot(contains('"pthread_rwlock_rdlock"')));
+      expect(reader, contains("_Native.tryrdlock(_addr)"));
+      // Stale segments are dropped after repeated lock contention.
+      expect(reader, contains("_lockFailures > 80"));
+    });
+
+    test("FFT 窗函数预计算缓存，避免每帧重复三角运算", () {
+      final fft = File("lib/audio/lms_fft.dart").readAsStringSync();
+      expect(fft, contains("_windowCache"));
+      expect(fft, contains("_blackmanWindow(n)"));
     });
   });
 }
