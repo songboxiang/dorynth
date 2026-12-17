@@ -473,6 +473,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         }
       });
     }
+    _armUpgradeInit(autoUpdate);
   }
 
   void _onLocaleChanged() {
@@ -5766,6 +5767,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   List<Widget> _upgradeWidgets() {
     return <Widget>[
+      _actionFeedbackWidget(),
       Text(tr("主体（程序）"), style: TextStyle(fontWeight: FontWeight.bold)),
       _statusRow(tr("检查状态"), _appCheckText),
       _statusRow(tr("当前版本"), _appCurrent),

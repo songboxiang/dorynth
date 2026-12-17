@@ -4,6 +4,16 @@ part of "main.dart";
 // Part files share the library scope, so all private fields stay accessible
 // and every call site keeps working unchanged.
 extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
+  /// Arm the upgrade page on normal interactive launches. The headless
+  /// autoUpdate path calls [_initUpdates] itself, so skip it there to avoid a
+  /// double check. Off the critical path: post-frame + unawaited.
+  void _armUpgradeInit(bool autoUpdate) {
+    if (dorynthHeadless || autoUpdate) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initUpdates());
+    });
+  }
+
   /// 升级页初始化：读取当前版本，检查远端版本源。
   Future<void> _initUpdates() async {
     _appCurrent = _readAppVersion();
@@ -112,6 +122,7 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
 
   Future<void> _checkUpdates() async {
     if (!mounted) return;
+    _actionStart(tr("检查版本"));
     setState(() {
       _busy = true;
       _appCheckText = tr("正在检查…");
@@ -171,16 +182,25 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
     } catch (e) {
       _log("核心版本检查失败 ${e.toString().split("\n").first}");
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() => _busy = false);
+      final ok = _appLatest != tr("检查失败") && _appLatest != tr("未知");
+      if (ok) {
+        _actionDone(tr("检查版本"));
+      } else {
+        _actionFail(tr("检查版本"), _appCheckText);
+      }
+    }
   }
 
   Future<void> _verifyAppDownload() async {
     final zipUrl = _appZipUrl.text.trim();
     final sumsUrl = _appSumsUrl.text.trim();
     if (zipUrl.isEmpty) {
-      _log("请填写主体 zip 下载地址");
+      _actionFail(tr("下载并校验主体"), tr("请填写主体 zip 下载地址"));
       return;
     }
+    _actionStart(tr("下载并校验主体"));
     setState(() {
       _busy = true;
       _appVerify = null;
@@ -196,35 +216,53 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
       _appVerify = r;
       _busy = false;
     });
+    if (r.ok) {
+      _actionDone(tr("下载并校验主体"));
+    } else {
+      _actionFail(tr("下载并校验主体"), "${r.stage}：${r.detail}");
+    }
     _log("主体校验${r.ok ? '通过' : '失败'}（${r.stage}）：${r.detail}");
   }
 
   Future<void> _verifyCoreDownload() async {
     final asset = _coreAsset;
     if (asset == null) {
-      _log("请先检查更新以获取核心下载地址");
+      _actionFail(tr("下载并校验核心"), tr("请先检查更新以获取核心下载地址"));
       return;
     }
+    _actionStart(tr("下载并校验核心"));
     setState(() {
       _busy = true;
       _coreVerify = null;
     });
     _log("核心下载校验：${asset.filename}");
-    final r = await verifyCoreArchive(release: asset, onLog: _log);
+    // extractBinary is required: without it binaryPath stays empty and the
+    // "install core" gate can never open, even after a successful verify.
+    final r = await verifyCoreArchive(
+      release: asset,
+      extractBinary: true,
+      onLog: _log,
+    );
     if (!mounted) return;
     setState(() {
       _coreVerify = r;
       _busy = false;
     });
+    if (r.ok) {
+      _actionDone(tr("下载并校验核心"));
+    } else {
+      _actionFail(tr("下载并校验核心"), "${r.stage}：${r.detail}");
+    }
     _log("核心校验${r.ok ? '通过' : '失败'}（${r.stage}）：${r.detail}");
   }
 
   Future<void> _installApp() async {
     final v = _appVerify;
     if (v == null || !v.ok) {
-      _log("请先下载并校验主体，再执行替换");
+      _actionFail(tr("安装替换主体"), tr("请先下载并校验主体，再执行替换"));
       return;
     }
+    _actionStart(tr("安装替换主体"));
     if (mounted) setState(() => _busy = true);
     final r = await _ensureInstaller().installApp(
       zipPath: v.path,
@@ -235,6 +273,11 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
       _appInstall = r;
       _busy = false;
     });
+    if (r.ok) {
+      _actionDone(tr("安装替换主体"));
+    } else {
+      _actionFail(tr("安装替换主体"), "${r.stage}：${r.detail}");
+    }
     _refreshBackups();
     _log("主体替换${r.ok ? '成功' : '失败'}（${r.stage}）：${r.detail}");
   }
@@ -243,9 +286,10 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
     final v = _coreVerify;
     final asset = _coreAsset;
     if (v == null || !v.ok || v.binaryPath.isEmpty || asset == null) {
-      _log("请先下载并校验核心，再执行替换");
+      _actionFail(tr("安装替换核心"), tr("请先下载并校验核心，再执行替换"));
       return;
     }
+    _actionStart(tr("安装替换核心"));
     final wasRunning = _runner?.isRunning ?? false;
     if (wasRunning) await _stopCore();
     if (mounted) setState(() => _busy = true);
@@ -262,6 +306,11 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
     if (wasRunning && r.ok && _target != null) await _startCore(_target!);
     if (!mounted) return;
     setState(() => _coreInstall = r);
+    if (r.ok) {
+      _actionDone(tr("安装替换核心"));
+    } else {
+      _actionFail(tr("安装替换核心"), "${r.stage}：${r.detail}");
+    }
     _reloadCoreVersion();
     _refreshBackups();
     _log("核心替换${r.ok ? '成功' : '失败'}（${r.stage}）：${r.detail}");

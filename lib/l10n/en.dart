@@ -503,4 +503,9 @@ const Map<String, String> enStrings = <String, String>{
   "仍在运行": "still running",
   "找不到核心程序": "core binary not found",
   "找到 {0} 个设备": "{0} device(s) found",
+  "检查版本": "Check for updates",
+  "请填写主体 zip 下载地址": "Enter the app zip URL first",
+  "请先检查更新以获取核心下载地址": "Check for updates first to get a core URL",
+  "请先下载并校验主体，再执行替换": "Download and verify the app first, then replace",
+  "请先下载并校验核心，再执行替换": "Download and verify the core first, then replace",
 };

@@ -95,6 +95,35 @@ void main() {
       expect(files.contains("compareUpdateVersions(v, _appCurrent)"), isTrue);
     });
 
+    test("normal GUI startup initializes upgrade page (versions not stuck at -)", () {
+      final main = File("lib/main.dart").readAsStringSync();
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      // main.dart arms the init; the part file runs it on interactive launches,
+      // not only the headless autoUpdate path, so version rows don't stay "-".
+      expect(main, contains("_armUpgradeInit(autoUpdate)"));
+      expect(up, contains("void _armUpgradeInit(bool autoUpdate)"));
+      expect(up, contains("if (dorynthHeadless || autoUpdate) return;"));
+      expect(up, contains("unawaited(_initUpdates())"));
+    });
+
+    test("core verify extracts binary so install gate can open", () {
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      // Without extractBinary: true, binaryPath stays empty and the
+      // "install core" button is permanently disabled after a good verify.
+      expect(up, contains("verifyCoreArchive("));
+      expect(up, contains("extractBinary: true"));
+    });
+
+    test("upgrade actions surface visible feedback", () {
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      final main = File("lib/main.dart").readAsStringSync();
+      expect(up, contains("_actionStart(tr(\"下载并校验主体\"))"));
+      expect(up, contains("_actionDone(tr(\"下载并校验核心\"))"));
+      expect(up, contains("_actionFail(tr(\"安装替换主体\")"));
+      // The feedback banner must actually be mounted on the upgrade page.
+      expect(main, contains("_actionFeedbackWidget(),"));
+    });
+
     test("publish script tags, creates release and uploads assets", () {
       final script = File("tool/publish_release.sh").readAsStringSync();
       expect(script.contains("git tag -a"), isTrue);
