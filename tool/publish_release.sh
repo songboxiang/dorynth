@@ -91,13 +91,15 @@ HTTP="$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' \
 if [ "$HTTP" = "200" ]; then
   echo "release $TAG already exists, reusing"
 else
-  python3 - "$RELEASE_JSON" "$TAG" "$VERSION" <<'PY' > /tmp/dorynth_release_body.json
-import json, sys
-body = open(sys.argv[1]).read().strip()
+  # Use the release-notes section computed in $BODY above. Passing
+  # "$RELEASE_JSON" here was a bug: after a 404 lookup that file holds GitHub's
+  # {"message":"Not Found"} error, which used to become the release body.
+  DORYNTH_RELEASE_BODY="$BODY" python3 - "$TAG" "$VERSION" <<'PY' > /tmp/dorynth_release_body.json
+import json, os, sys
 payload = {
-  "tag_name": sys.argv[2],
-  "name": f"Dorynth {sys.argv[3]}",
-  "body": body,
+  "tag_name": sys.argv[1],
+  "name": f"Dorynth {sys.argv[2]}",
+  "body": os.environ["DORYNTH_RELEASE_BODY"].strip(),
   "draft": False,
   "prerelease": False,
 }
