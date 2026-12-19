@@ -28,7 +28,7 @@ Dorynth 是一台面向本地曲库与网络音乐服务器的 macOS 桌面播�
 ## 开发
 
 ```bash
-export PATH=/opt/homebrew/bin:$PATH
+export PATH=/opt/homebrew/share/flutter/bin:/opt/homebrew/bin:$PATH  # Flutter 3.50.1 / Dart 3.14.0
 flutter analyze
 flutter test
 ```
@@ -38,8 +38,10 @@ flutter test
 ## 打包与归档
 
 ```bash
-bash tool/package.sh          # 生成 dist/stage、zip、dmg、SHA256SUMS
-bash tool/archive_release.sh  # 归档到 archive/<version>，更新 archive/LATEST
+bash tool/package.sh            # 生成 dist/stage、zip、dmg、SHA256SUMS
+bash tool/archive_release.sh    # 归档到 archive/<version>，更新 archive/LATEST
+bash tool/publish_release.sh --dry-run  # 预演：校验产物 + 预览发布说明
+bash tool/publish_release.sh    # 打 tag v<版本>、建 GitHub Release、上传资产
 ```
 
 版本号在 `pubspec.yaml` 的 `version:` 字段中维护，格式为 `< marketing >+< build >`。发布产物只通过升级页或 GitHub Releases 分发。
