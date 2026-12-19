@@ -362,3 +362,68 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
     _log("核心回滚${r.ok ? '成功' : '失败'}（${r.stage}）：${r.detail}");
   }
 }
+
+/// 意愿收集入口所用的外部链接。
+///
+/// 这些是"验证用户与付费意愿"的落点，全部为只读外链，不锁任何现有功能：
+/// - 投票帖：需求验证，决定第一个 Pro 功能；
+/// - 反馈：GitHub Issues；
+/// - 支持项目：赞助/购买链接的占位，Sponsors 开通后改 [kSupportUrl] 一处即可。
+class DorynthSupportLinks {
+  static const vote = "https://github.com/songboxiang/dorynth/issues/1";
+  static const feedback = "https://github.com/songboxiang/dorynth/issues/new/choose";
+  static const repository = "https://github.com/songboxiang/dorynth";
+
+  /// 默认指向仓库 README 的支持章节。申请到 GitHub Sponsors 后，把这里
+  /// 改成 https://github.com/sponsors/songboxiang 即可，无需改其它代码。
+  static const kSupportUrl =
+      "https://github.com/songboxiang/dorynth#支持项目";
+}
+
+extension _DorynthHomeSupportMethods on _DorynthHomeState {
+  /// 用 macOS 原生 `open` 打开外链，不引入 url_launcher 依赖。
+  Future<void> _openSupportLink(String url) async {
+    try {
+      final r = await Process.run("open", [url]);
+      if (r.exitCode != 0) {
+        _log("打开链接失败：$url");
+      }
+    } catch (e) {
+      _log("打开链接失败：${e.toString().split("\n").first}");
+    }
+  }
+
+  /// 关于页底部的"支持与反馈"入口：投票、反馈、支持项目。
+  /// 克制呈现，只在关于页内，不做 app 内弹窗、不打断使用。
+  List<Widget> _supportWidgets() {
+    final row = TextStyle(fontSize: 12, height: 1.5, color: DorynthColors.text2);
+    Widget link(IconData icon, String label, String url) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: InkWell(
+            onTap: () => unawaited(_openSupportLink(url)),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: 15, color: DorynthColors.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr(label), style: row)),
+                const Icon(Icons.open_in_new, size: 13, color: DorynthColors.text3),
+              ],
+            ),
+          ),
+        );
+    return <Widget>[
+      Divider(height: 28),
+      Text(tr("支持与反馈"), style: DorynthType.displayOf(15)),
+      const SizedBox(height: 6),
+      Text(
+        tr("Dorynth 现有功能永久免费。我们正在通过投票决定下一个 Pro 功能，欢迎参与。"),
+        style: row,
+      ),
+      const SizedBox(height: 10),
+      link(Icons.how_to_vote_outlined, "投票：下一个 Pro 功能", DorynthSupportLinks.vote),
+      link(Icons.bug_report_outlined, "反馈问题 / 提需求", DorynthSupportLinks.feedback),
+      link(Icons.favorite_border, "支持项目", DorynthSupportLinks.kSupportUrl),
+      const Divider(height: 28),
+    ];
+  }
+}

@@ -5747,7 +5747,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           label: Text(tr("打开音频诊断")),
         ),
       ),
-      Divider(height: 28),
+      ..._supportWidgets(),
       Text(tr("升级与更新"), style: DorynthType.displayOf(15)),
       const SizedBox(height: 6),
       ..._upgradeWidgets(),

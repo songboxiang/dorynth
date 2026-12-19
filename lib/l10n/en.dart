@@ -508,4 +508,9 @@ const Map<String, String> enStrings = <String, String>{
   "请先检查更新以获取核心下载地址": "Check for updates first to get a core URL",
   "请先下载并校验主体，再执行替换": "Download and verify the app first, then replace",
   "请先下载并校验核心，再执行替换": "Download and verify the core first, then replace",
+  "支持与反馈": "Support & feedback",
+  "投票：下一个 Pro 功能": "Vote: next Pro feature",
+  "反馈问题 / 提需求": "Report a bug / request a feature",
+  "支持项目": "Support the project",
+  "Dorynth 现有功能永久免费。我们正在通过投票决定下一个 Pro 功能，欢迎参与。": "All current Dorynth features are free forever. We are voting on the next Pro feature — join in.",
 };

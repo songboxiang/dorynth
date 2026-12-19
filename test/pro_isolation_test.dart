@@ -94,4 +94,38 @@ void main() {
       );
     }
   });
+
+  group("意愿收集入口（验证用户与付费意愿，不锁功能）", () {
+    test("关于页挂载支持与反馈入口", () {
+      final main = File("lib/main.dart").readAsStringSync();
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      expect(main, contains("..._supportWidgets(),"));
+      expect(up, contains("List<Widget> _supportWidgets()"));
+      expect(up, contains("class DorynthSupportLinks"));
+    });
+
+    test("投票入口指向功能征集 Issue，支持链接可配置", () {
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      expect(up, contains("https://github.com/songboxiang/dorynth/issues/1"));
+      expect(up, contains("kSupportUrl"));
+      // 社区版不应把支持入口硬编码成付费墙/激活入口。
+      expect(up, contains("不锁任何现有功能"));
+    });
+
+    test("入口为只读外链，未引入任何功能门禁", () {
+      final up = File("lib/home_upgrade.dart").readAsStringSync();
+      expect(up, contains('Process.run("open"'));
+      // 支持入口里不出现 ProRegistry 守卫，不改变任何播放/DSP 行为。
+      expect(up.split("class DorynthSupportLinks").last.contains("ProRegistry.isAvailable"),
+          isFalse);
+    });
+
+    test("README 与发布说明包含支持与征集段落", () {
+      final readme = File("README.md").readAsStringSync();
+      final notes = File("docs/RELEASE_NOTES.md").readAsStringSync();
+      expect(readme, contains("## 支持项目"));
+      expect(readme, contains("所有功能永久免费"));
+      expect(notes, contains("你希望下一个功能是什么"));
+    });
+  });
 }
