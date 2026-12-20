@@ -199,6 +199,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   /// Positive offset delays the displayed lyrics (lyrics run ahead of audio).
   int _lyricOffsetMs = 0;
+  /// Lyric timeline rate. <1 slows a lyric file that runs ahead of the audio.
+  double _lyricSpeed = 1.0;
   final ScrollController _lyricScroll = ScrollController();
   final ScrollController _bigScreenLyricScroll = ScrollController();
   static const double _playerLyricExtent = 32;
@@ -3212,7 +3214,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   int _currentLyricIndex() {
     if (_lyrics.isEmpty) return -1;
-    final ms = _status.position * 1000 - _lyricOffsetMs;
+    final ms = (_status.position * 1000 * _lyricSpeed).round() - _lyricOffsetMs;
     var found = -1;
     for (var i = 0; i < _lyrics.length; i++) {
       if (_lyrics[i].timeMs <= ms) {
@@ -4615,7 +4617,6 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Widget _lyricTools() {
-    final seconds = _lyricOffsetMs / 1000.0;
     final compactButton = ButtonStyle(
       minimumSize: WidgetStateProperty.all<Size>(const Size(0, 0)),
       padding: WidgetStateProperty.all<EdgeInsetsGeometry>(
@@ -4660,32 +4661,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
-        Tooltip(
-          message: tr("歌词提前 0.5 秒"),
-          child: OutlinedButton(
-            onPressed: () => setState(() => _lyricOffsetMs -= 500),
-            style: compactButton,
-            child: Text("-0.5s"),
-          ),
-        ),
-        Tooltip(
-          message: tr("歌词延后 0.5 秒"),
-          child: OutlinedButton(
-            onPressed: () => setState(() => _lyricOffsetMs += 500),
-            style: compactButton,
-            child: Text("+0.5s"),
-          ),
-        ),
-        Text(
-          tr("偏移 {0}{1}s", [seconds >= 0 ? "+" : "", seconds.toStringAsFixed(1)]),
-          style: TextStyle(fontSize: 11, color: DorynthColors.text2),
-        ),
-        if (_lyricOffsetMs != 0)
-          TextButton(
-            onPressed: () => setState(() => _lyricOffsetMs = 0),
-            style: compactButton,
-            child: Text(tr("重置"), style: TextStyle(fontSize: 11)),
-          ),
+        ..._lyricCalibrationControls(compactButton),
       ],
     );
   }

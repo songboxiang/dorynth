@@ -232,7 +232,7 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets("歌词区有更换歌词入口与 0.5 秒时间微调", (tester) async {
+  testWidgets("歌词区提供更换歌词与时间校准（精调/粗调/倍速）", (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byTooltip("打开播放器"));
     await tester.pumpAndSettle();
@@ -242,17 +242,21 @@ void main() {
     expect(find.text("更换歌词"), findsOneWidget);
     expect(find.byTooltip("歌词提前 0.5 秒"), findsOneWidget);
     expect(find.byTooltip("歌词延后 0.5 秒"), findsOneWidget);
-    expect(find.text("偏移 +0.0s"), findsOneWidget);
-    await tester.tap(find.byTooltip("歌词延后 0.5 秒"));
+    expect(find.byTooltip("歌词提前 5 秒"), findsOneWidget);
+    expect(find.byTooltip("歌词延后 5 秒"), findsOneWidget);
+    expect(find.byTooltip("歌词时间轴变慢"), findsOneWidget);
+    expect(find.byTooltip("歌词时间轴变快"), findsOneWidget);
+    expect(find.textContaining("时间轴 1.00x"), findsOneWidget);
+    await tester.tap(find.byTooltip("歌词延后 5 秒"));
     await tester.pumpAndSettle();
-    expect(find.text("偏移 +0.5s"), findsOneWidget);
-    await tester.tap(find.byTooltip("歌词提前 0.5 秒"));
-    await tester.tap(find.byTooltip("歌词提前 0.5 秒"));
+    expect(find.textContaining("偏移 +5.0s"), findsOneWidget);
+    await tester.tap(find.byTooltip("歌词时间轴变慢"));
     await tester.pumpAndSettle();
-    expect(find.text("偏移 -0.5s"), findsOneWidget);
-    await tester.tap(find.text("重置"));
+    expect(find.textContaining("时间轴 0.90x"), findsOneWidget);
+    await tester.tap(find.text("重置歌词校准"));
     await tester.pumpAndSettle();
-    expect(find.text("偏移 +0.0s"), findsOneWidget);
+    expect(find.textContaining("偏移 +0.0s"), findsOneWidget);
+    expect(find.textContaining("时间轴 1.00x"), findsOneWidget);
     await settle(tester);
   });
 

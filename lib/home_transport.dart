@@ -3,6 +3,58 @@ part of "main.dart";
 // Playback transport control methods (play/pause/seek/volume/sync),
 // split from the home state.
 extension _DorynthHomeTransportMethods on _DorynthHomeState {
+  /// 歌词时间校准控件：秒级偏移（精调/粗调）+ 时间轴倍速。
+  ///
+  /// 歌词文件时间戳常与实际音频版本不匹配（翻唱、不同母带、前后奏差异），
+  /// 表现为"越播越超前/落后"。固定秒数偏移只能整体平移，修不了倍速差；
+  /// 0.5s 精调又跨不过 5–8 秒的歌词行间隔，看起来像"调了没反应"。
+  /// 因此同时提供 ±5s 粗调与 ±0.1x 倍速微调。
+  List<Widget> _lyricCalibrationControls(ButtonStyle compact) {
+    Widget btn(String label, String tip, VoidCallback onTap) => Tooltip(
+          message: tr(tip),
+          child: OutlinedButton(
+            onPressed: onTap,
+            style: compact,
+            child: Text(label),
+          ),
+        );
+    final seconds = _lyricOffsetMs / 1000.0;
+    final calibrated = _lyricOffsetMs != 0 || (_lyricSpeed - 1.0).abs() > 0.001;
+    return <Widget>[
+      btn("-0.5s", "歌词提前 0.5 秒", () => _nudgeLyric(-500, 0)),
+      btn("+0.5s", "歌词延后 0.5 秒", () => _nudgeLyric(500, 0)),
+      btn("-5s", "歌词提前 5 秒", () => _nudgeLyric(-5000, 0)),
+      btn("+5s", "歌词延后 5 秒", () => _nudgeLyric(5000, 0)),
+      btn("-0.1x", "歌词时间轴变慢", () => _nudgeLyric(0, -0.1)),
+      btn("+0.1x", "歌词时间轴变快", () => _nudgeLyric(0, 0.1)),
+      Text(
+        tr("偏移 {0}{1}s · 时间轴 {2}x", [
+          seconds >= 0 ? "+" : "",
+          seconds.toStringAsFixed(1),
+          _lyricSpeed.toStringAsFixed(2),
+        ]),
+        style: TextStyle(fontSize: 11, color: DorynthColors.text2),
+      ),
+      if (calibrated)
+        TextButton(
+          onPressed: () => setState(() {
+            _lyricOffsetMs = 0;
+            _lyricSpeed = 1.0;
+          }),
+          style: compact,
+          child: Text(tr("重置歌词校准"), style: const TextStyle(fontSize: 11)),
+        ),
+    ];
+  }
+
+  void _nudgeLyric(int offsetDelta, double speedDelta) {
+    setState(() {
+      _lyricOffsetMs += offsetDelta;
+      final next = _lyricSpeed + speedDelta;
+      _lyricSpeed = next < 0.5 ? 0.5 : (next > 2.0 ? 2.0 : next);
+      _lastLyricScrollIndex = -1;
+    });
+  }
   void _handleMute() {
     if (!mounted) return;
     if (_volume > 0) {

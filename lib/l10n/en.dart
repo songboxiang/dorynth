@@ -513,4 +513,10 @@ const Map<String, String> enStrings = <String, String>{
   "反馈问题 / 提需求": "Report a bug / request a feature",
   "支持项目": "Support the project",
   "Dorynth 现有功能永久免费。我们正在通过投票决定下一个 Pro 功能，欢迎参与。": "All current Dorynth features are free forever. We are voting on the next Pro feature — join in.",
+  "歌词提前 5 秒": "Lyrics 5s earlier",
+  "歌词延后 5 秒": "Lyrics 5s later",
+  "歌词时间轴变慢": "Slow lyric timeline",
+  "歌词时间轴变快": "Speed up lyric timeline",
+  "偏移 {0}{1}s · 时间轴 {2}x": "Offset {0}{1}s · Rate {2}x",
+  "重置歌词校准": "Reset lyric sync",
 };
