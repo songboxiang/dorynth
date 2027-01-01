@@ -147,12 +147,19 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
         _appLatest = v ?? tr("未知");
         _appNotes = parseReleaseNotes(atom);
         _appCheckText = tr("{0} · 检查于 {1}", [status, stamp]);
-        // Auto-fill canonical release asset URLs only when the user has not
-        // provided custom ones. A missing Release simply yields a 404 later.
-        if (_appZipUrl.text.trim().isEmpty && tag != null) {
+        // Auto-fill canonical release asset URLs when empty, and refresh
+        // ones the app filled in earlier so they follow the newest release.
+        // Custom (non-canonical) URLs are never overwritten.
+        if (tag != null) {
           final urls = appUrlsForTag(tag);
-          _appZipUrl.text = urls.zip;
-          _appSumsUrl.text = urls.sums;
+          final zip = _appZipUrl.text.trim();
+          if (zip.isEmpty || isManagedReleaseUrl(zip)) {
+            _appZipUrl.text = urls.zip;
+          }
+          final sums = _appSumsUrl.text.trim();
+          if (sums.isEmpty || isManagedReleaseUrl(sums)) {
+            _appSumsUrl.text = urls.sums;
+          }
         }
       });
       _log("主体最新版本：${v ?? '未知'}（$status）");

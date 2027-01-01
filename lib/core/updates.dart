@@ -106,6 +106,24 @@ String? parseReleaseTag(String xml) {
   return (zip: "$base/Dorynth-$clean.zip", sums: "$base/SHA256SUMS");
 }
 
+/// True when [url] is one of the canonical Dorynth release asset URLs that
+/// the app fills in automatically. Such URLs are safe to refresh to the latest
+/// detected release tag; anything else is treated as a user-supplied URL.
+bool isManagedReleaseUrl(String url) {
+  final u = url.trim();
+  return RegExp(
+    r"^https://github\.com/songboxiang/dorynth/releases/download/[^/]+/"
+    r"(Dorynth-[^/]+\.zip|SHA256SUMS)$",
+  ).hasMatch(u);
+}
+
+/// True for the pre-rename Sonora defaults that older builds saved into
+/// settings.json. They point at the old repository and must not be offered as
+/// Dorynth download sources.
+bool isLegacySonoraReleaseUrl(String url) => url
+    .trim()
+    .startsWith("https://github.com/songboxiang/sonora/releases/download/");
+
 /// Compares versions numerically, ignoring a leading `v` and `+build`.
 /// Returns -1 when [a] < [b], 0 when equal, 1 when [a] > [b].
 int compareUpdateVersions(String a, String b) {

@@ -6,6 +6,7 @@ import "../ui/theme_spec.dart" show DorynthSkins;
 import "../audio/eq.dart";
 import "atomic_io.dart";
 import "l10n.dart";
+import "updates.dart" show isLegacySonoraReleaseUrl;
 import "../local/roots.dart";
 
 /// 两条曲库轨道。navidrome 内部标识表示 OpenSubsonic 客户端流轨道。
@@ -723,6 +724,12 @@ class AppSettings {
     };
   }
 
+  /// Drops pre-rename Sonora defaults saved by old builds; custom URLs stay.
+  static String _cleanReleaseUrl(String raw) {
+    final v = raw.trim();
+    return isLegacySonoraReleaseUrl(v) ? "" : v;
+  }
+
   static AppSettings fromJson(Map<String, dynamic> m) {
     final rawServers = m["servers"];
     var servers = <OpenSubsonicServer>[];
@@ -808,8 +815,8 @@ class AppSettings {
                 if (item is Map<String, dynamic>) LyricServer.fromJson(item),
             ]
           : const <LyricServer>[],
-      appZipUrl: (m["appZipUrl"] ?? "").toString(),
-      appSumsUrl: (m["appSumsUrl"] ?? "").toString(),
+      appZipUrl: _cleanReleaseUrl((m["appZipUrl"] ?? "").toString()),
+      appSumsUrl: _cleanReleaseUrl((m["appSumsUrl"] ?? "").toString()),
       cacheMaxMb: int.tryParse((m["cacheMaxMb"] ?? 512).toString()) ?? 512,
       cacheTtlDays: int.tryParse((m["cacheTtlDays"] ?? 7).toString()) ?? 7,
       lyricCacheMaxMb:

@@ -1422,12 +1422,28 @@ extension _DorynthHomeSettingsMethods on _DorynthHomeState {
       if (_appNotes.isNotEmpty)
         Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.all(8),
-          color: Colors.grey.shade200,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: DorynthColors.surface2,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: DorynthColors.line),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: _appNotes
-                .map((n) => Text("· $n", style: TextStyle(fontSize: 12)))
+                .map(
+                  (n) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      "· $n",
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.5,
+                        color: DorynthColors.text,
+                      ),
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         ),

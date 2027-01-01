@@ -1,5 +1,6 @@
 import "dart:io";
 
+import "package:dorynth/core/settings.dart";
 import "package:dorynth/core/updates.dart";
 import "package:flutter_test/flutter_test.dart";
 
@@ -56,6 +57,49 @@ void main() {
 
     test("reads tag from newest entry even when title is a release name", () {
       expect(parseReleaseTag(realFeed), "v2.15.6");
+    });
+  });
+
+  group("release URL refresh rules", () {
+    test("recognizes canonical Dorynth asset URLs as managed", () {
+      const zip =
+          "https://github.com/songboxiang/dorynth/releases/download/v3.0.2/Dorynth-3.0.2.zip";
+      const sums =
+          "https://github.com/songboxiang/dorynth/releases/download/v3.0.2/SHA256SUMS";
+      expect(isManagedReleaseUrl(zip), isTrue);
+      expect(isManagedReleaseUrl(sums), isTrue);
+    });
+
+    test("treats custom and legacy Sonora URLs as non-managed", () {
+      expect(isManagedReleaseUrl("https://example.com/Dorynth.zip"), isFalse);
+      const old =
+          "https://github.com/songboxiang/sonora/releases/download/v2.16.1/Sonora-2.16.1.zip";
+      expect(isManagedReleaseUrl(old), isFalse);
+      expect(isLegacySonoraReleaseUrl(old), isTrue);
+    });
+
+    test("settings load drops legacy Sonora defaults but keeps custom URLs", () {
+      final old = AppSettings.fromJson(const <String, dynamic>{
+        "appZipUrl":
+            "https://github.com/songboxiang/sonora/releases/download/v2.16.1/Sonora-2.16.1.zip",
+        "appSumsUrl":
+            "https://github.com/songboxiang/sonora/releases/download/v2.16.1/SHA256SUMS",
+      });
+      expect(old.appZipUrl, isEmpty);
+      expect(old.appSumsUrl, isEmpty);
+
+      final custom = AppSettings.fromJson(const <String, dynamic>{
+        "appZipUrl": "https://mirror.example.com/Dorynth.zip",
+        "appSumsUrl": "https://mirror.example.com/SHA256SUMS",
+      });
+      expect(custom.appZipUrl, "https://mirror.example.com/Dorynth.zip");
+      expect(custom.appSumsUrl, "https://mirror.example.com/SHA256SUMS");
+    });
+
+    test("release notes box uses theme colors instead of fixed light grey", () {
+      final s = File("lib/home_settings.dart").readAsStringSync();
+      expect(s.contains("Colors.grey.shade200"), isFalse);
+      expect(s.contains("DorynthColors.surface2"), isTrue);
     });
   });
 
