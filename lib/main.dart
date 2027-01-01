@@ -2,6 +2,7 @@ import "dart:async";
 import "dart:io";
 
 import "package:flutter/material.dart";
+import "package:file_selector/file_selector.dart";
 import "package:just_audio/just_audio.dart";
 import "package:flutter/services.dart";
 import "package:flutter_localizations/flutter_localizations.dart";
@@ -18,6 +19,9 @@ import "lyrics/online.dart";
 import "core/pinyin.dart";
 import "core/metadata_cache.dart";
 import "core/library_db.dart";
+import "local/tags.dart";
+import "local/roots.dart";
+import "local/scanner.dart";
 import "core/library_sync.dart";
 import "package:flutter_soloud/flutter_soloud.dart"
     show AudioVisualizationData;
@@ -49,6 +53,7 @@ part "home_eq.dart";
 part "home_vis.dart";
 part "home_transport.dart";
 part "home_dsp.dart";
+part "home_local.dart";
 
 /// Startup auto-restore can be disabled in widget tests to avoid real network
 /// and CoreRunner side effects. Production always keeps the default true.
@@ -239,6 +244,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   CoreParams _coreParams = const CoreParams();
   List<OutputDevice> _deviceOptions = <OutputDevice>[];
   String _activeLibrary = "lms";
+  List<SongInfo> _localSearchSongs = const <SongInfo>[];
+  bool _localSearchActive = false;
+  bool _localScanning = false;
+  bool _localScanCancelRequested = false;
+  LocalScanProgress? _localScanProgress;
   List<AlbumInfo> _lmsAlbums = <AlbumInfo>[];
   List<LyricLine> _lyrics = <LyricLine>[];
   String _albumNote = "";
@@ -398,16 +408,17 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     _lmsCreds.text = _settings.lmsCredsPath;
     _appZipUrl.text = _settings.appZipUrl;
     _appSumsUrl.text = _settings.appSumsUrl;
-    _activeLibrary = _settings.activeLibrary == "navidrome"
-        ? "navidrome"
+    final persistedLibrary = _settings.activeLibrary;
+    _activeLibrary = (persistedLibrary == "navidrome" || persistedLibrary == "local")
+        ? persistedLibrary
         : "lms";
     _source = _activeLibrary;
     _playMode = playModeFromString(_settings.playMode);
     _libraryView = _settings.libraryView;
     _librarySort = _settings.librarySort;
-    _selectedServerKey = _activeLibrary == "lms"
-        ? "lms"
-        : _settings.activeServerId;
+    _selectedServerKey = _activeLibrary == "navidrome"
+        ? _settings.activeServerId
+        : "lms";
     // Must happen AFTER _selectedServerKey is resolved: loading while the key
     // is still "lms" fills every server controller with empty strings, and a
     // later save silently wipes the stored server address.
@@ -541,8 +552,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     }
   }
 
-  String get _favoriteServerId =>
-      _source == "navidrome" ? _settings.activeServerId : "lms";
+  /// In-app SoLoud playback (OpenSubsonic or local) vs. LMS squeezelite core.
+  bool get _isClientStream =>
+      _activeLibrary == "navidrome" || _activeLibrary == "local";
+
+  String get _favoriteServerId => _activeLibrary == "local"
+      ? "local"
+      : (_isClientStream ? _settings.activeServerId : "lms");
 
   List<SongInfo> get _visibleFavorites => _favorites
       .where(
@@ -604,11 +620,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final index = startIndex < 0
         ? 0
         : (startIndex >= songs.length ? songs.length - 1 : startIndex);
-    if (_activeLibrary == "navidrome") {
+    if (_isClientStream) {
       if (mounted) {
         setState(() {
           _songs = List<SongInfo>.from(songs);
-          _source = "navidrome";
+          _source = _activeLibrary;
         });
       }
       await _playSong(songs[index]);
@@ -931,6 +947,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         label: Text(tr("添加服务器")),
       ),
     );
+    items.addAll(_localRootWidgets());
     return items;
   }
 
@@ -1531,6 +1548,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       if (target == null) return const <SongInfo>[];
       return fetchLmsTracks(target, album: album.name, onError: _log);
     }
+    if (_activeLibrary == "local") return _localAlbumTracks(album);
     final target = _navidromeTarget();
     if (target == null) return const <SongInfo>[];
     return fetchNavidromeAlbum(target, album.id, onError: _log);
@@ -1558,6 +1576,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         }
       }).toList();
     }
+    if (_activeLibrary == "local") return _localGroupTracks(albums);
     final target = _navidromeTarget();
     if (target == null) return const <SongInfo>[];
     final chosen = albums.take(12).toList();
@@ -1586,7 +1605,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _expandedTracks = songs;
       _loadingTracks = false;
       _songs = songs;
-      _source = _activeLibrary == "lms" ? "lms" : "navidrome";
+      _source = _activeLibrary;
     });
   }
 
@@ -1605,7 +1624,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _expandedTracks = songs;
       _loadingTracks = false;
       _songs = songs;
-      _source = _activeLibrary == "lms" ? "lms" : "navidrome";
+      _source = _activeLibrary;
     });
     if (_activeLibrary == "navidrome") {
       final target = _navidromeTarget();
@@ -1702,7 +1721,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       }
       return null;
     }
-    return album.coverUrl.isEmpty ? null : NetworkImage(album.coverUrl);
+    return dorynthCoverImageProvider(album.coverUrl);
   }
 
   Widget _detailCover(AlbumInfo album) {
@@ -1922,8 +1941,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   ImageProvider? _coverProvider(int size) {
-    if (_source == "navidrome") {
+    if (_isClientStream) {
       final url = _currentSong?.coverUrl ?? _status.artworkUrl;
+      if (url.startsWith("file://")) return dorynthCoverImageProvider(url);
       if (url.isNotEmpty) {
         // Library artwork is fetched at 300px. Full screen/focus can be 900px
         // wide, so ask the server for a matching image instead of upscaling.
@@ -2063,11 +2083,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       }
       return const CircleAvatar(child: Icon(Icons.album));
     }
+    final provider = dorynthCoverImageProvider(album.coverUrl);
     return CircleAvatar(
       backgroundColor: Colors.grey.shade200,
-      backgroundImage:
-          album.coverUrl.isEmpty ? null : NetworkImage(album.coverUrl),
-      child: album.coverUrl.isEmpty ? const Icon(Icons.album) : null,
+      backgroundImage: provider,
+      child: provider == null ? const Icon(Icons.album) : null,
     );
   }
 
@@ -2317,12 +2337,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _switchLibrary(String id) async {
-    if (id != "lms" && id != "navidrome") return;
+    if (id != "lms" && id != "navidrome" && id != "local") return;
     if (id == _activeLibrary) {
-      _log("已经在 ${id == "lms" ? "LMS" : "OpenSubsonic"} 曲库");
+      _log("已经在 ${_libraryDisplayName(id)} 曲库");
       return;
     }
     if (!mounted) return;
+    final previous = _activeLibrary;
 
     // Make the switch visible immediately. Network probing, core startup and
     // catalogue enrichment run in the background so the settings page never
@@ -2337,10 +2358,25 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _navResolvedServerId = "";
       _navLastProbe = null;
       _navConnected = false;
+      // Album detail belongs to the previous catalogue. Keeping it pinned
+      // after a source switch made local/indexed data appear under stale LMS
+      // artwork and track metadata.
+      _detailAlbum = null;
+      _expandedKey = null;
+      _expandedTracks = const <SongInfo>[];
+      _songs = const <SongInfo>[];
+      _albumNote = "";
+      _artistBio = "";
+      _loadingTracks = false;
       if (id == "lms") {
         _audioInfo = const AudioInfo();
         _lastAudioTrackId = "";
         _navStatusText = tr("正在切换到 LMS…");
+      } else if (id == "local") {
+        _audioInfo = _currentSong?.audio;
+        _localSearchActive = false;
+        _localSearchSongs = const <SongInfo>[];
+        _navStatusText = tr("正在切换到本地曲库…");
       } else {
         _audioInfo = _currentSong?.audio;
         _navStatusText = tr("正在切换到 {0}…", [_currentServerName]);
@@ -2348,26 +2384,25 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     });
     _settingsRevision.value++;
 
-    // Stop the previous source, but never let a stalled audio backend block
-    // the library switch.
-    if (id == "lms") {
+    // Stop exactly the backend that was playing before the switch. This is
+    // what prevents LMS squeezelite and SoLoud from ever producing double
+    // audio, including client-to-client and LMS-to-local transitions.
+    if (previous == "lms") {
+      await _stopCore();
+    } else {
       await (_audio?.stop() ?? Future<void>.value()).timeout(
         Duration(seconds: 2),
-        onTimeout: () => _log("停止 OpenSubsonic 播放超时，继续切换"),
+        onTimeout: () => _log("停止客户端播放超时，继续切换"),
       );
       // The SoLoud FFT subscription keeps feeding _spectrumBars after stop.
       // Detach it, otherwise it overwrites the LMS reader and the spectrum
       // looks dead until the switch is toggled again.
       await _visualSub?.cancel();
       _visualSub = null;
-    } else {
-      await _stopCore();
     }
     if (!mounted) return;
 
-    _log(id == "lms"
-        ? tr("切换到 LMS 曲库，后台开启引擎并加载曲库")
-        : tr("切换到 OpenSubsonic 曲库（{0}），后台加载曲库", [_currentServerName]));
+    _log(_switchLibraryLog(id));
     try {
       if (id == "lms") {
         await _connect().timeout(
@@ -2381,6 +2416,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         // Attach even when the core survived the switch: _startCore returns
         // early in that case and used to leave the spectrum reader detached.
         _startLmsVis(CoreRunner.resolveMac(null), force: true);
+      } else if (id == "local") {
+        await _loadLocalLibrary();
       } else {
         await _loadAlbums();
       }
@@ -2391,7 +2428,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       if (mounted) {
         setState(() => _busy = false);
         _settingsRevision.value++;
-        _showToast(tr("切换完成 · {0}", [id == "lms" ? "LMS" : _currentServerName]));
+        _showToast(tr("切换完成 · {0}", [_libraryDisplayName(id)]));
       }
     }
   }
@@ -2460,6 +2497,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     if (_activeLibrary == "lms") {
       await _connect();
       await _loadLmsAlbums();
+    } else if (_activeLibrary == "local") {
+      await _loadLocalLibrary();
+      if (_settings.localScanOnStartup) await _scanLocalRoots(quiet: true);
     } else {
       await _loadAlbums();
     }
@@ -2659,7 +2699,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     if (_audioSubscribed || _audio == null) return;
     _audioSubscribed = true;
     _positionSub = _audio!.positionStream.listen((p) {
-      if (!mounted || _activeLibrary != "navidrome") return;
+      if (!mounted || !_isClientStream) return;
       // The engine ticks five times a second. Rebuilding the whole page at
       // that rate wastes frames; the UI only needs whole-second progress.
       if (p.inSeconds == _status.position) return;
@@ -2674,7 +2714,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       // event means the audio really ended.
     });
     _durationSub = _audio!.durationStream.listen((d) {
-      if (!mounted || _activeLibrary != "navidrome" || d == null) return;
+      if (!mounted || !_isClientStream || d == null) return;
       if (d.inSeconds > 0) _navDurationEpoch = _navLoadEpoch;
       setState(() {
         _status = _navStatus(
@@ -2685,7 +2725,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       });
     });
     _stateSub = _audio!.stateStream.listen((s) {
-      if (!mounted || _activeLibrary != "navidrome") return;
+      if (!mounted || !_isClientStream) return;
       setState(() {
         _status = _navStatus(
           position: _audio?.position.inSeconds ?? 0,
@@ -2703,7 +2743,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   /// Move to the next track after the engine reports the current one finished.
   Future<void> _advanceAfterCompletion() async {
-    if (_autoAdvancing || _songs.isEmpty || _activeLibrary != "navidrome") {
+    if (_autoAdvancing || _songs.isEmpty || !_isClientStream) {
       return;
     }
     // Repeat-one is handled by SoLoud and never reports completion.
@@ -2731,7 +2771,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     }
     _autoAdvancing = true;
     _log("当前曲目结束，自动播放下一首");
-    await _playNavidromeSong(_songs[next]);
+    await _playSong(_songs[next]);
     _autoAdvancing = false;
   }
 
@@ -3285,13 +3325,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Widget _qualityCard() {
-    final isLms = _source != "navidrome";
+    final isLms = !_isClientStream;
     final audio = _audioInfo;
     final device = isLms
         ? (_coreParams.deviceName.isNotEmpty
               ? _coreParams.deviceName
               : _coreParams.device)
-        : "SoLoud · $_currentServerName";
+        : _clientQualityLabel(_activeLibrary);
     return DorynthGlassPanel(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       radius: 10,
@@ -3332,6 +3372,19 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+            if (_activeLibrary == "local")
+              Padding(
+                padding: const EdgeInsets.only(bottom: 1),
+                child: Text(
+                  tr("本地文件通过 SoLoud/miniaudio 走系统混音器，其他应用仍可发声；当前为非独占播放。"),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: DorynthColors.text3,
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: 1),
               child: Text(
@@ -3369,7 +3422,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _playSong(SongInfo song) async {
-    if (_activeLibrary == "navidrome") {
+    if (_activeLibrary == "local") {
+      await _playLocalSong(song);
+    } else if (_isClientStream) {
       await _playNavidromeSong(song);
     } else {
       await _playLmsSong(song);
@@ -3377,108 +3432,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _queueSong(SongInfo song) async {
-    if (_activeLibrary == "navidrome") {
+    if (_isClientStream) {
       if (!mounted) return;
       setState(() => _songs = <SongInfo>[..._songs, song]);
       _log("已加入播放队列：${song.title}");
       return;
     }
     await _command(lmsQueueCommand(song.id), tr("加入队列"));
-  }
-
-  Widget _playlistsScreen() {
-    final isLms = _activeLibrary == "lms";
-    return PlaylistScaffold(
-      sourceLabel: isLms ? _settings.lmsName : _currentServerName,
-      loadPlaylists: () async {
-        if (isLms) {
-          final target = _target;
-          return target == null
-              ? const <PlaylistInfo>[]
-              : fetchLmsPlaylists(target, onError: _log);
-        }
-        final target = _navidromeTarget();
-        return target == null
-            ? const <PlaylistInfo>[]
-            : fetchNavidromePlaylists(target, onError: _log);
-      },
-      loadTracks: (pl) async {
-        if (isLms) {
-          final target = _target;
-          return target == null
-              ? const <PlaylistEntry>[]
-              : fetchLmsPlaylistTracks(target, pl.id, onError: _log);
-        }
-        final target = _navidromeTarget();
-        return target == null
-            ? const <PlaylistEntry>[]
-            : fetchNavidromePlaylistTracks(target, pl.id, onError: _log);
-      },
-      createPlaylist: (name) async {
-        if (isLms) {
-          final target = _target;
-          return target == null
-              ? ""
-              : createLmsPlaylist(target, name, onError: _log);
-        }
-        final target = _navidromeTarget();
-        return target == null
-            ? ""
-            : createNavidromePlaylist(target, name, onError: _log);
-      },
-      renamePlaylist: (pl, name) async {
-        if (isLms) {
-          final target = _target;
-          if (target == null) return false;
-          return renameLmsPlaylist(target, pl.id, name, onError: _log);
-        }
-        final target = _navidromeTarget();
-        if (target == null) return false;
-        return renameNavidromePlaylist(target, pl.id, name, onError: _log);
-      },
-      deletePlaylist: (pl) async {
-        if (isLms) {
-          final target = _target;
-          if (target == null) return false;
-          return deleteLmsPlaylist(target, pl.id, onError: _log);
-        }
-        final target = _navidromeTarget();
-        if (target == null) return false;
-        return deleteNavidromePlaylist(target, pl.id, onError: _log);
-      },
-      removeTrack: (pl, entry) async {
-        if (isLms) {
-          final target = _target;
-          if (target == null) return false;
-          return removeLmsPlaylistTrack(
-            target,
-            pl.id,
-            entry.index,
-            onError: _log,
-          );
-        }
-        final target = _navidromeTarget();
-        if (target == null) return false;
-        return removeNavidromePlaylistTrack(
-          target,
-          pl.id,
-          entry.index,
-          onError: _log,
-        );
-      },
-      playAll: (songs) => _playPlaylistSongs(songs),
-      playFrom: (songs, index) async {
-        final playable = songs.where((s) => s.id.isNotEmpty).toList();
-        if (playable.isEmpty) return;
-        await _playSongList(
-          playable,
-          startIndex: index < 0
-              ? 0
-              : (index >= playable.length ? playable.length - 1 : index),
-        );
-      },
-      onLog: _log,
-    );
   }
 
   Future<void> _playPlaylistSongs(List<SongInfo> songs) async {
@@ -3802,7 +3762,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     setState(() => _playMode = mode);
     _settings.playMode = mode.name;
     unawaited(_saveSettings());
-    if (_activeLibrary == "navidrome" && _source == "navidrome") {
+    if (_isClientStream) {
       final a = _audio;
       if (a != null) {
         // One URL at a time: LoopMode.all/shuffle would just repeat that URL.
@@ -4184,8 +4144,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Widget _miniCover(double size) {
-    if (_source == "navidrome") {
+    if (_isClientStream) {
       final url = _currentSong?.coverUrl ?? _status.artworkUrl;
+      final localCover = dorynthLocalMiniCover(url, size);
+      if (localCover != null) return localCover;
       if (url.isNotEmpty) {
         return ClipRRect(
           borderRadius: BorderRadius.circular(8),
@@ -5507,7 +5469,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _statusRow(tr("OpenSubsonic 状态"), _navStatusText),
       _statusRow(
         tr("当前曲库"),
-        _activeLibrary == "lms" ? "LMS" : "OpenSubsonic · $_currentServerName",
+        _activeLibrary == "lms"
+            ? "LMS"
+            : (_activeLibrary == "local"
+                ? "本地音乐"
+                : "OpenSubsonic · $_currentServerName"),
       ),
       SizedBox(height: 12),
       Text(
@@ -5689,7 +5655,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _statusRow(tr("版本"), _appCurrent),
       _statusRow(tr("构建"), _readBuildNumber()),
       _statusRow(tr("平台"), "macOS · Flutter"),
-      _statusRow(tr("音乐服务器"), "LMS / Navidrome（Subsonic）"),
+      _statusRow(tr("音乐服务器"), "LMS / Navidrome（Subsonic） / 本地音乐"),
       _statusRow(tr("项目主页"), "github.com/songboxiang/dorynth"),
       Divider(height: 28),
       Text(tr("版权"), style: DorynthType.displayOf(15)),
@@ -6077,6 +6043,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                                   if (!_showFavoritesOnly &&
                                       _activeLibrary == "navidrome")
                                     ..._navLibraryWidgets(),
+                                  if (!_showFavoritesOnly &&
+                                      _activeLibrary == "local")
+                                    ..._localLibraryWidgets(),
                                 ],
                               ),
                             ),
@@ -6093,41 +6062,6 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
               ],
             ),
       ),
-    );
-  }
-
-  /// Connection status row shared by the library and pinned album detail.
-  Widget _libraryStatusRow() {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            tr("连接状态：{0}", [_activeLibrary == "lms" ? "$_lmsVersion · $_coreStatus · $_settings.lmsName" : "$_navStatusText · $_currentServerName"]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-          ),
-        ),
-        TextButton.icon(
-          onPressed: () =>
-              setState(() => _showFavoritesOnly = !_showFavoritesOnly),
-          icon: Icon(
-            _showFavoritesOnly ? Icons.favorite : Icons.favorite_border,
-            size: 13,
-            color: DorynthColors.gold,
-          ),
-          label: Text(
-            tr("我的收藏 {0}", [_visibleFavorites.length]),
-            style: const TextStyle(fontSize: 11),
-          ),
-        ),
-        if (_busy)
-          const SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-      ],
     );
   }
 

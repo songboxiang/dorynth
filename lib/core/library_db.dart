@@ -8,7 +8,7 @@ import "package:sqflite_common_ffi/sqflite_ffi.dart";
 /// because of a stale root-owned Caches folder. Deleting it forces a re-sync.
 String? dorynthLibraryDbPathOverride;
 
-const int libraryDbSchemaVersion = 1;
+const int libraryDbSchemaVersion = 2;
 
 bool _ffiConfigured = false;
 
@@ -174,9 +174,12 @@ class LibraryDb {
             await d.execute("PRAGMA foreign_keys = ON");
           },
           onCreate: _createSchema,
+          // v1 -> v2 adds the local_files incremental scan index without
+          // touching server mirrors.
           onUpgrade: (d, oldVersion, newVersion) async {
-            await _dropSchema(d);
-            await _createSchema(d, newVersion);
+            if (oldVersion < 2) {
+              await _createLocalFilesSchema(d);
+            }
           },
         ),
       );
@@ -198,14 +201,6 @@ class LibraryDb {
       _openedPath = path;
       return db;
     }
-  }
-
-  Future<void> _dropSchema(Database db) async {
-    await db.execute("DROP TABLE IF EXISTS songs");
-    await db.execute("DROP TABLE IF EXISTS albums");
-    await db.execute("DROP TABLE IF EXISTS artists");
-    await db.execute("DROP TABLE IF EXISTS genres");
-    await db.execute("DROP TABLE IF EXISTS sync_meta");
   }
 
   Future<void> _createSchema(Database db, int version) async {
@@ -259,6 +254,23 @@ class LibraryDb {
     );
     batch.execute(
       "CREATE INDEX IF NOT EXISTS genres_server_idx ON genres (server_id)",
+    );
+    await batch.commit(noResult: true);
+    await _createLocalFilesSchema(db);
+  }
+
+  Future<void> _createLocalFilesSchema(Database db) async {
+    final batch = db.batch();
+    batch.execute(
+      "CREATE TABLE IF NOT EXISTS local_files ("
+      "path TEXT PRIMARY KEY, "
+      "root_id TEXT NOT NULL, "
+      "mtime_ms INTEGER NOT NULL, "
+      "size INTEGER NOT NULL, "
+      "scanned_ms INTEGER NOT NULL)",
+    );
+    batch.execute(
+      "CREATE INDEX IF NOT EXISTS local_files_root_idx ON local_files (root_id)",
     );
     await batch.commit(noResult: true);
   }
@@ -501,6 +513,62 @@ class LibraryDb {
       removed += await db.delete(table, where: where, whereArgs: args);
     }
     await db.delete("sync_meta", where: where, whereArgs: args);
+    if (serverId == null || serverId == localServerId) {
+      await db.delete("local_files");
+    }
+    return removed;
+  }
+
+  /// Incremental scan index for local files: mtime + size + path.
+  Future<Map<String, LocalFileRecord>> readLocalFiles() async {
+    final db = await _database();
+    final rows = await db.query("local_files");
+    return <String, LocalFileRecord>{
+      for (final r in rows)
+        (r["path"] ?? "").toString(): LocalFileRecord.fromRow(r),
+    };
+  }
+
+  Future<void> upsertLocalFiles(List<LocalFileRecord> rows) async {
+    if (rows.isEmpty) return;
+    final db = await _database();
+    // Commit in bounded transactions so a huge scan never holds one long lock.
+    const chunkSize = 200;
+    for (var i = 0; i < rows.length; i += chunkSize) {
+      final end = i + chunkSize < rows.length ? i + chunkSize : rows.length;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (var j = i; j < end; j++) {
+          final r = rows[j];
+          batch.insert(
+            "local_files",
+            r.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+    }
+  }
+
+  Future<int> deleteLocalFiles(Iterable<String> paths) async {
+    final list = paths.where((p) => p.isNotEmpty).toList();
+    if (list.isEmpty) return 0;
+    final db = await _database();
+    var removed = 0;
+    const chunkSize = 200;
+    for (var i = 0; i < list.length; i += chunkSize) {
+      final end = i + chunkSize < list.length ? i + chunkSize : list.length;
+      final chunk = list.sublist(i, end);
+      removed += await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (final path in chunk) {
+          batch.delete("local_files", where: "path = ?", whereArgs: <Object>[path]);
+        }
+        await batch.commit(noResult: true);
+        return chunk.length;
+      });
+    }
     return removed;
   }
 
@@ -536,6 +604,44 @@ class LibraryDb {
     _db = null;
     if (db != null && db.isOpen) await db.close();
   }
+}
+
+const String localServerId = "local";
+
+/// One row of the local_files incremental scan index.
+class LocalFileRecord {
+  const LocalFileRecord({
+    required this.path,
+    required this.rootId,
+    required this.mtimeMs,
+    required this.size,
+    required this.scannedMs,
+  });
+
+  final String path;
+  final String rootId;
+  final int mtimeMs;
+  final int size;
+  final int scannedMs;
+
+  bool matches(int otherMtimeMs, int otherSize) =>
+      mtimeMs == otherMtimeMs && size == otherSize;
+
+  Map<String, Object?> toMap() => <String, Object?>{
+        "path": path,
+        "root_id": rootId,
+        "mtime_ms": mtimeMs,
+        "size": size,
+        "scanned_ms": scannedMs,
+      };
+
+  static LocalFileRecord fromRow(Map<String, dynamic> row) => LocalFileRecord(
+        path: (row["path"] ?? "").toString(),
+        rootId: (row["root_id"] ?? "").toString(),
+        mtimeMs: int.tryParse((row["mtime_ms"] ?? 0).toString()) ?? 0,
+        size: int.tryParse((row["size"] ?? 0).toString()) ?? 0,
+        scannedMs: int.tryParse((row["scanned_ms"] ?? 0).toString()) ?? 0,
+      );
 }
 
 final LibraryDb libraryDb = LibraryDb();

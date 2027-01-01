@@ -91,6 +91,35 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets("服务器设置页提供本地音乐目录管理入口", (tester) async {
+    await pumpApp(tester);
+    await openSettingsViaMenu(tester, "服务器");
+    expect(find.text("本地音乐目录"), findsOneWidget);
+    expect(find.text("添加目录"), findsOneWidget);
+    expect(find.text("手动输入路径"), findsOneWidget);
+    expect(find.text("立即扫描"), findsOneWidget);
+    expect(find.text("启动时自动扫描"), findsOneWidget);
+    await settle(tester);
+  });
+
+  testWidgets("本地音源可切换并显示目录与歌单空态", (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip("切换曲库"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("本地音乐").last);
+    // The local mirror is SQLite-over-FFI, which does not schedule Flutter
+    // frames while opening. Give its isolate explicit test time to finish.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text("尚未添加本地音乐目录"), findsOneWidget);
+    expect(find.text("请先在设置中添加本地音乐目录。"), findsOneWidget);
+    await tester.tap(find.byTooltip("自建歌单"));
+    await tester.pumpAndSettle();
+    expect(find.text("本地曲库暂不支持服务端歌单"), findsOneWidget);
+    expect(find.text("本地曲库的队列与收藏仍可正常使用。"), findsOneWidget);
+    await settle(tester);
+  });
+
   testWidgets("升级与检查更新位于关于页", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "关于 · 检查更新");

@@ -69,7 +69,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
   }
 
   Future<void> _togglePlay() async {
-    if (_activeLibrary == "navidrome") {
+    if (_isClientStream) {
       final a = _audio;
       if (a == null) return;
       if (a.isPlaying) {
@@ -94,7 +94,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
   }
 
   Future<void> _seek(int seconds) async {
-    if (_activeLibrary == "navidrome") {
+    if (_isClientStream) {
       final a = _audio;
       if (a == null) return;
       // SoLoud seeks accurately on both the local FLAC and the pull-buffer
@@ -102,7 +102,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
       await a.seek(Duration(seconds: seconds));
       _navDurationEpoch = _navLoadEpoch;
       _log(
-        "Navidrome seek 目标 ${seconds}s，引擎实际 "
+        "客户端 seek 目标 ${seconds}s，引擎实际 "
         "${a.position.inSeconds}s / ${a.duration?.inSeconds ?? -1}s，"
         "${a.usingLocalFile ? "本地文件" : "网络流"}",
       );
@@ -124,7 +124,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
   }
 
   Future<void> _setVolume(int value) async {
-    if (_activeLibrary == "navidrome") {
+    if (_isClientStream) {
       await _audio?.setVolume(value / 100.0);
       return;
     }
@@ -136,8 +136,8 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
   }
 
   Future<void> _skip(int delta) async {
-    if (_activeLibrary == "navidrome") {
-      await _skipNavidrome(delta);
+    if (_isClientStream) {
+      await _skipClient(delta);
       return;
     }
     // Rebuild the LMS queue with an explicit play_index. A plain `playlist
@@ -170,11 +170,11 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
     ], delta > 0 ? tr("下一首") : tr("上一首"));
   }
 
-  Future<void> _skipNavidrome(int delta) async {
+  Future<void> _skipClient(int delta) async {
     if (_songs.isEmpty) return;
     final i = _songs.indexOf(_currentSong ?? _songs.first);
     final next = (i + delta) % _songs.length;
-    await _playNavidromeSong(_songs[next]);
+    await _playSong(_songs[next]);
   }
 
   /// Headless end-to-end check for the reported "LMS play does nothing" bug:
@@ -355,7 +355,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
         (l) => l.contains("[core:out]") || l.contains("[core:err]"),
       ).toList(),
       playerName: _coreParams.playerName,
-      isLms: _source != "navidrome",
+      isLms: !_isClientStream,
     );
     setState(() => _audioDiagnostic = diag);
     _actionDone(label, tr("可信度 {0} / 100", [diag.score]));

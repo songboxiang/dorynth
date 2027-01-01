@@ -3,6 +3,7 @@ import "dart:io";
 
 import "../audio/eq.dart";
 import "l10n.dart";
+import "../local/roots.dart";
 
 /// 两条曲库轨道。navidrome 内部标识表示 OpenSubsonic 客户端流轨道。
 enum LibraryTrack { lms, navidrome }
@@ -502,7 +503,10 @@ class AppSettings {
     this.eqEnabled = false,
     this.eqBypass = false,
     List<EqBand>? eqBands,
+    List<LocalRoot>? localRoots,
+    this.localScanOnStartup = true,
   }) : eqBands = eqBands ?? flatEqBands(),
+       localRoots = localRoots ?? const <LocalRoot>[],
        favorites = favorites ?? const <dynamic>[],
        lyricServers = lyricServers ?? const <LyricServer>[],
        servers =
@@ -588,6 +592,12 @@ class AppSettings {
 
   /// Persisted band gains / frequencies / Q.
   List<EqBand> eqBands;
+
+  /// Registered local music directories (never copied or modified).
+  List<LocalRoot> localRoots;
+
+  /// Whether to rescan registered local directories on app startup.
+  bool localScanOnStartup;
 
   /// 当前选中的 LMS 服务器。
   LmsServer? get activeLms {
@@ -696,6 +706,8 @@ class AppSettings {
       "eqEnabled": eqEnabled,
       "eqBypass": eqBypass,
       "eqBands": eqBandsToJson(eqBands),
+      "localRoots": serializeLocalRoots(localRoots),
+      "localScanOnStartup": localScanOnStartup,
     };
   }
 
@@ -806,6 +818,8 @@ class AppSettings {
       eqEnabled: m["eqEnabled"] == true,
       eqBypass: m["eqBypass"] == true,
       eqBands: eqBandsFromJson(m["eqBands"]),
+      localRoots: parseLocalRoots(m["localRoots"]),
+      localScanOnStartup: m["localScanOnStartup"] != false,
     );
   }
 }

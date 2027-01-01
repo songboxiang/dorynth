@@ -71,12 +71,13 @@ extension _DorynthHomeDspMethods on _DorynthHomeState {
     ];
   }
 
-  bool get _spectrumEnabled => _source == "navidrome"
+  bool get _spectrumEnabled => _isClientStream
       ? _settings.navVisualization
       : _coreParams.visualization;
 
-  String get _spectrumLinkName =>
-      _source == "navidrome" ? "Navidrome · SoLoud" : tr("LMS · squeezelite 旁路");
+  String get _spectrumLinkName => !_isClientStream
+      ? tr("LMS · squeezelite 旁路")
+      : (_activeLibrary == "local" ? "本地文件 · SoLoud" : "Navidrome · SoLoud");
 
   void _openSpectrumScreen() {
     Navigator.of(context).push(

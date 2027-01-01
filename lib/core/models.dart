@@ -107,6 +107,34 @@ class AudioInfo {
     return parts.join(" · ");
   }
 
+  /// 本地文件标签解析得到的音频技术信息。
+  static AudioInfo fromLocal({
+    required String format,
+    int sampleRate = 0,
+    int bitDepth = 0,
+    int channels = 0,
+    bool? lossless,
+    String bitrate = "",
+  }) {
+    final f = format.trim().toUpperCase();
+    const losslessFormats = <String>{
+      "FLAC", "ALAC", "WAV", "AIFF", "AIF", "APE", "DSF", "DFF",
+    };
+    final isLossless = lossless ?? losslessFormats.contains(f);
+    var br = bitrate.trim();
+    if (br.isEmpty && sampleRate > 0 && bitDepth > 0 && channels > 0) {
+      br = "${sampleRate * bitDepth * channels ~/ 1000}kbps";
+    }
+    return AudioInfo(
+      bitrate: br,
+      sampleRate: sampleRate,
+      bitDepth: bitDepth,
+      channels: channels,
+      format: f,
+      lossless: isLossless,
+    );
+  }
+
   static AudioInfo fromLms(Map<String, dynamic> m) {
     final lossless =
         m["lossless"] == true ||

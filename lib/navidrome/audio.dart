@@ -325,12 +325,55 @@ class NavidromeAudio {
     ));
   }
 
+  /// Play a file directly from the user's local music library.
+  ///
+  /// Uses the exact same SoLoud engine, source-rate matching, EQ,
+  /// visualization, generation guard and completion stream as playSong(),
+  /// but never touches the HTTP Range pull buffer or Navidrome cache keys.
+  Future<void> playLocalSong({
+    required SongInfo song,
+    Duration? initialPosition,
+  }) async {
+    if (_disposed) return;
+    final path = song.path;
+    if (path.isEmpty || !File(path).existsSync()) {
+      _log("本地文件不存在，跳过：${path.isEmpty ? song.title : path}");
+      return;
+    }
+    await _stopCurrent(advanceGeneration: true);
+    if (_disposed) return;
+    await _applySourceRate(song.audio?.sampleRate ?? 0);
+    if (_disposed) return;
+    await _ensureEngine();
+    if (_disposed) return;
+
+    final gen = _generation;
+    final ready = Completer<void>();
+    _localReady = ready;
+    final played = await _playLocal(
+      path,
+      id: "local:${song.id}",
+      gen: gen,
+      song: song,
+      initialPosition: initialPosition,
+      cacheHit: false,
+    );
+    if (_isCurrent(gen)) {
+      await setVolume(_volume);
+    }
+    if (!ready.isCompleted) ready.complete();
+    if (_isCurrent(gen)) {
+      _log(played ? "本地文件播放：${song.title}" : "本地文件播放失败：${song.title}");
+    }
+  }
+
   Future<bool> _playLocal(
     String path, {
     required String id,
     required int gen,
     required SongInfo song,
     Duration? initialPosition,
+    bool cacheHit = true,
   }) async {
     try {
       final loaded = await _engine.loadFile(path);
@@ -354,11 +397,13 @@ class NavidromeAudio {
         _durationCtrl.add(len);
       }
       _startHandle(gen, initialPosition: initialPosition);
-      _log("命中本地缓存，直接播放：${song.title}");
-      onCacheReady?.call();
+      _log(cacheHit ? "命中本地缓存，直接播放：${song.title}" : "本地文件直接播放：${song.title}");
+      if (cacheHit) onCacheReady?.call();
       return true;
     } catch (e) {
-      _log("本地缓存播放失败，改用网络流：${e.toString().split("\n").first}");
+      _log(cacheHit
+          ? "本地缓存播放失败，改用网络流：${e.toString().split("\n").first}"
+          : "本地文件播放失败：${e.toString().split("\n").first}");
       // Never touch _source here: a newer play request may have published its
       // own source while loadFile was failing. The failed load has no source
       // to dispose; just fall back to the network stream path.

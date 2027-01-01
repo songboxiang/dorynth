@@ -557,7 +557,11 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
     }
     _loadActiveServerIntoControllers();
     await _saveSettings();
-    if (_activeLibrary == "navidrome") await _loadAlbums();
+    if (_activeLibrary == "local") {
+      await _loadLocalLibrary();
+    } else if (_activeLibrary == "navidrome") {
+      await _loadAlbums();
+    }
     _log("已删除服务器：${removed.name}");
   }
 
