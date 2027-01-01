@@ -1,4 +1,5 @@
 import "dart:math" as math;
+
 import "../core/models.dart";
 
 /// Pure parsers for LMS JSON-RPC. Kept separate from transport so the
@@ -59,10 +60,10 @@ List<PlayerInfo> parsePlayers(Map<String, dynamic> root) {
 
 /// Verified on LMS 9.1.1: repeat 1 = current track, 2 = whole playlist.
 int lmsRepeatForPlayMode(PlayMode mode) => switch (mode) {
-      PlayMode.loopOne => 1,
-      PlayMode.loopAll => 2,
-      _ => 0,
-    };
+  PlayMode.loopOne => 1,
+  PlayMode.loopAll => 2,
+  _ => 0,
+};
 
 int lmsShuffleForPlayMode(PlayMode mode) => mode == PlayMode.shuffle ? 1 : 0;
 
@@ -101,8 +102,11 @@ PlaybackStatus parseLmsStatus(Map<String, dynamic> root, String base) {
   // LMS 9.x puts the current title/id only in playlist_loop; top-level
   // "title"/"id" are absent, so fall back to the current queue entry.
   final loop = _asList(m["playlist_loop"]);
-  final idx = _int(m["playlist_cur_index"]).clamp(0, loop.isEmpty ? 0 : loop.length - 1);
-  final cur = loop.isEmpty ? <String, dynamic>{} : (_asMap(loop[idx]) ?? <String, dynamic>{});
+  final idx = _int(m["playlist_cur_index"])
+      .clamp(0, loop.isEmpty ? 0 : loop.length - 1);
+  final cur = loop.isEmpty
+      ? <String, dynamic>{}
+      : (_asMap(loop[idx]) ?? <String, dynamic>{});
   final rawVol = m["mixer volume"] ?? m["volume"];
   final vol = rawVol == null ? 100 : lmsToSlider(_int(rawVol));
   return PlaybackStatus(

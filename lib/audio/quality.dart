@@ -137,13 +137,117 @@ List<double> fftToDisplayBars(
   return bars;
 }
 
+/// FFT magnitudes are normalized to 0..1 by SoLoud using this dB window
+/// (`setFftDecibelRange(-66, -18)`), relative to |X| / N. Both engines map
+/// their magnitudes through the same window so bar heights match.
+const double kSpectrumFloorDb = -66;
+const double kSpectrumCeilingDb = -18;
+
+/// FFT window length used by both analyzers for a given sample rate.
+///
+/// Keeps the analysis window at roughly 45 ms regardless of device / engine
+/// sample rate: 2048 points at 44.1/48 kHz, 4096 at 88.2/96 kHz and 8192 at
+/// 176.4/192 kHz. squeezelite's shared-memory ring holds 8192 frames, so
+/// 8192 is also the upper bound for the LMS bridge.
+int fftWindowSizeForSampleRate(int sampleRate) {
+  if (sampleRate <= 0) return 2048;
+  final target = sampleRate * 0.0464;
+  const logStep = 1.4142135623730951;
+  if (target <= 2048 * logStep) return 2048;
+  if (target <= 4096 * logStep) return 4096;
+  return 8192;
+}
+
+/// Convert linear FFT magnitudes to SoLoud-style normalized 0..1 bins.
+///
+/// SoLoud normalizes its bins by |X| / N. The LMS bridge computes `2 * |X| / N`
+/// (amplitude-normalized): passing [gain] `0.5` brings it onto SoLoud's scale
+/// before the shared dB window is applied, so identical audio yields identical
+/// bars from both paths.
+Float32List fftMagnitudesToNormalized(
+  Float32List magnitudes, {
+  double gain = 1.0,
+}) {
+  final out = Float32List(magnitudes.length);
+  final minMag = math.pow(10.0, kSpectrumFloorDb / 20.0).toDouble();
+  const span = kSpectrumCeilingDb - kSpectrumFloorDb;
+  for (var i = 0; i < magnitudes.length; i++) {
+    final mag = magnitudes[i] * gain;
+    if (!mag.isFinite || mag <= minMag) continue;
+    final db = 20 * math.log(mag) / math.ln10;
+    out[i] = ((db - kSpectrumFloorDb) / span).clamp(0.0, 1.0).toDouble();
+  }
+  return out;
+}
+
+/// Collapse normalized 0..1 FFT bins into [barCount] log-spaced display bars
+/// on a fixed frequency axis (default 40 Hz .. 20 kHz, capped at Nyquist).
+///
+/// Mapping bars by frequency instead of by raw bin index keeps the layout
+/// identical when the LMS output device runs at 96/192 kHz while SoLoud runs
+/// at 44.1/48 kHz. Bars whose band has no bin centre (possible at the low end)
+/// interpolate between the two neighbouring bins instead of reading silence.
+List<double> fftToFrequencyBars(
+  Float32List bins,
+  int barCount, {
+  required int sampleRate,
+  double minHz = 40,
+  double maxHz = 20000,
+}) {
+  final count = barCount < 1 ? 1 : barCount;
+  final bars = List<double>.filled(count, 0);
+  final total = bins.length;
+  if (total < 2 || sampleRate <= 0) return bars;
+  final nyquist = sampleRate / 2.0;
+  final top = math.min(maxHz, nyquist);
+  if (top <= minHz) return bars;
+  final df = sampleRate / (total * 2);
+  final ratio = top / minHz;
+  for (var bar = 0; bar < count; bar++) {
+    final fLo = minHz * math.pow(ratio, bar / count);
+    final fHi = minHz * math.pow(ratio, (bar + 1) / count);
+    var iLo = (fLo / df).ceil();
+    var iHi = (fHi / df).ceil() - 1;
+    if (iLo < 1) iLo = 1;
+    if (iHi > total - 1) iHi = total - 1;
+    var peak = 0.0;
+    if (iLo <= iHi) {
+      for (var i = iLo; i <= iHi; i++) {
+        final v = bins[i];
+        if (v.isFinite && v > peak) peak = v;
+      }
+    } else {
+      var pos = math.sqrt(fLo * fHi) / df;
+      if (pos < 1) pos = 1;
+      if (pos > total - 1) pos = total - 1.0;
+      final i0 = pos.floor();
+      final i1 = math.min(total - 1, i0 + 1);
+      final t = pos - i0;
+      final a = bins[i0].isFinite ? bins[i0] : 0.0;
+      final b = bins[i1].isFinite ? bins[i1] : 0.0;
+      peak = a + (b - a) * t;
+    }
+    bars[bar] = peak.clamp(0.0, 1.0).toDouble();
+  }
+  return bars;
+}
+
 /// Convert FFT bins that are already normalized to 0..1 by the audio engine
 /// into display bars. SoLoud follows the Web Audio AnalyserNode convention:
-/// its FFT values are already a dB-normalized 0..1 range (-100..-30 dB by
-/// default). Applying another dB mapping here pushes ordinary music bins past
+/// its FFT values are already a dB-normalized 0..1 range (-66..-18 dB here).
+/// Applying another dB mapping here pushes ordinary music bins past
 /// the ceiling and pins every bar at 1.0.
-List<double> normalizedFftToBars(Float32List fft, int barCount) =>
-    fftToBars(fft, barCount);
+///
+/// When [sampleRate] is known (> 0) the bins are folded on a real frequency
+/// axis via [fftToFrequencyBars]; otherwise the legacy bin-index mapping is
+/// kept for callers that have no rate information.
+List<double> normalizedFftToBars(
+  Float32List fft,
+  int barCount, {
+  int sampleRate = 0,
+}) => sampleRate > 0
+    ? fftToFrequencyBars(fft, barCount, sampleRate: sampleRate)
+    : fftToBars(fft, barCount);
 
 /// Display-only shaping applied after a path has produced 0..1 bars.
 ///

@@ -11,13 +11,13 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
   /// 因此同时提供 ±5s 粗调与 ±0.1x 倍速微调。
   List<Widget> _lyricCalibrationControls(ButtonStyle compact) {
     Widget btn(String label, String tip, VoidCallback onTap) => Tooltip(
-          message: tr(tip),
-          child: OutlinedButton(
-            onPressed: onTap,
-            style: compact,
-            child: Text(label),
-          ),
-        );
+      message: tr(tip),
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: compact,
+        child: Text(label),
+      ),
+    );
     final seconds = _lyricOffsetMs / 1000.0;
     final calibrated = _lyricOffsetMs != 0 || (_lyricSpeed - 1.0).abs() > 0.001;
     return <Widget>[
@@ -55,6 +55,7 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
       _lastLyricScrollIndex = -1;
     });
   }
+
   void _handleMute() {
     if (!mounted) return;
     if (_volume > 0) {
@@ -93,34 +94,56 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
     );
   }
 
-  Future<void> _seek(int seconds) async {
+  Future<void> _seek(int seconds, {int? dragSerial}) async {
     if (_isClientStream) {
       final a = _audio;
       if (a == null) return;
-      // SoLoud seeks accurately on both the local FLAC and the pull-buffer
-      // stream; no cache wait and no HTTP-stream fallback needed.
-      await a.seek(Duration(seconds: seconds));
-      _navDurationEpoch = _navLoadEpoch;
-      _log(
-        "客户端 seek 目标 ${seconds}s，引擎实际 "
-        "${a.position.inSeconds}s / ${a.duration?.inSeconds ?? -1}s，"
-        "${a.usingLocalFile ? "本地文件" : "网络流"}",
-      );
-      if (mounted) {
-        setState(() {
-          _status = _navStatus(
-            position: a.position.inSeconds,
-            duration: a.duration?.inSeconds,
-            playing: a.isPlaying,
+      try {
+        // SoLoud seeks accurately on both the local FLAC and the pull-buffer
+        // stream; no cache wait and no HTTP-stream fallback needed.
+        final ok = await a.seek(Duration(seconds: seconds));
+        if (ok) {
+          _navDurationEpoch = _navLoadEpoch;
+          _log(
+            "客户端 seek 目标 ${seconds}s，引擎实际 "
+            "${a.position.inSeconds}s / ${a.duration?.inSeconds ?? -1}s，"
+            "${a.usingLocalFile ? "本地文件" : "网络流"}",
           );
-        });
+        } else {
+          _log("客户端 seek 失败：目标 ${seconds}s");
+        }
+        if (mounted) {
+          setState(() {
+            _status = _navStatus(
+              position: a.position.inSeconds,
+              duration: a.duration?.inSeconds,
+              playing: a.isPlaying,
+            );
+          });
+        }
+      } catch (e) {
+        _log("客户端 seek 异常 ${e.toString().split("\n").first}");
+      } finally {
+        // Only the latest drag owns the progress bar: a stale completion must
+        // not end a newer drag that started while this seek was in flight.
+        if (dragSerial != null && mounted && dragSerial == _seekSerial) {
+          setState(() => _seeking = false);
+        }
       }
       return;
     }
     if (mounted) {
       setState(() => _status = _status.copyWith(position: seconds));
     }
-    await _command(lmsSeekCommand(seconds), tr("跳转"));
+    try {
+      await _command(lmsSeekCommand(seconds), tr("跳转"));
+    } catch (e) {
+      _log("LMS 跳转失败 ${e.toString().split("\n").first}");
+    } finally {
+      if (dragSerial != null && mounted && dragSerial == _seekSerial) {
+        setState(() => _seeking = false);
+      }
+    }
   }
 
   Future<void> _setVolume(int value) async {
@@ -298,8 +321,14 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
       }
       return;
     }
-    final players = await fetchLmsPlayers(target, onError: (m) => _log("同步播放器 $m"));
-    final groups = await fetchLmsSyncGroups(target, onError: (m) => _log("同步组 $m"));
+    final players = await fetchLmsPlayers(
+      target,
+      onError: (m) => _log("同步播放器 $m"),
+    );
+    final groups = await fetchLmsSyncGroups(
+      target,
+      onError: (m) => _log("同步组 $m"),
+    );
     if (!mounted) return;
     setState(() {
       _onlinePlayers = players;
@@ -319,8 +348,17 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
     try {
       final already = _mySyncPeers.contains(peer.id);
       final ok = already
-          ? await lmsSyncRemove(target, peer.id, onError: (m) => _log("取消同步 $m"))
-          : await lmsSyncAdd(target, myId, peer.id, onError: (m) => _log("加入同步 $m"));
+          ? await lmsSyncRemove(
+              target,
+              peer.id,
+              onError: (m) => _log("取消同步 $m"),
+            )
+          : await lmsSyncAdd(
+              target,
+              myId,
+              peer.id,
+              onError: (m) => _log("加入同步 $m"),
+            );
       _log("${already ? "取消同步" : "加入同步"} ${peer.name}：${ok ? "成功" : "失败"}");
       await _refreshSyncState();
     } finally {
@@ -351,9 +389,9 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
     final diag = buildAudioDiagnostic(
       params: _coreParams,
       audio: _audioInfo ?? const AudioInfo(),
-      coreLogs: _logs.value.where(
-        (l) => l.contains("[core:out]") || l.contains("[core:err]"),
-      ).toList(),
+      coreLogs: _logs.value
+          .where((l) => l.contains("[core:out]") || l.contains("[core:err]"))
+          .toList(),
       playerName: _coreParams.playerName,
       isLms: !_isClientStream,
     );
@@ -371,9 +409,14 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
     if (diag == null) return;
     try {
       final base = Platform.environment["HOME"] ?? ".";
-      final dir = Directory("$base/Library/Application Support/Dorynth/Diagnostics");
+      final dir = Directory(
+        "$base/Library/Application Support/Dorynth/Diagnostics",
+      );
       if (!dir.existsSync()) await dir.create(recursive: true);
-      final stamp = DateTime.now().toIso8601String().replaceAll(RegExp(r"[:.]"), "-");
+      final stamp = DateTime.now().toIso8601String().replaceAll(
+        RegExp(r"[:.]"),
+        "-",
+      );
       final file = File("${dir.path}/dorynth-audio-$stamp.txt");
       await file.writeAsString(diag.reportText);
       _log("诊断报告已导出：${file.path}");
@@ -409,9 +452,11 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
         _volume == s.volume) {
       return;
     }
+    final trackChanged = s.trackId != _status.trackId;
     setState(() {
       _status = next;
       _volume = s.volume;
+      if (trackChanged) _resetSeekDrag();
     });
     if (s.trackId.isNotEmpty && s.trackId != _lastAudioTrackId) {
       _lastAudioTrackId = s.trackId;
@@ -506,14 +551,12 @@ extension _DorynthHomeTransportMethods on _DorynthHomeState {
       SnackBar(
         content: Text(
           message,
-          style: const TextStyle(fontSize: 12, color: DorynthColors.text),
+          style: TextStyle(fontSize: 12, color: DorynthColors.text),
         ),
         backgroundColor: DorynthColors.panel.withValues(alpha: 0.82),
         duration: const Duration(milliseconds: 900),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

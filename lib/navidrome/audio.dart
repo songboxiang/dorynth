@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:io";
+import "dart:typed_data";
 
 import "package:flutter_soloud/flutter_soloud.dart";
 import "package:http/http.dart" as http;
@@ -32,11 +33,11 @@ class NavidromeAudio {
     String preferredDeviceName = "",
     int engineSampleRate = 44100,
     bool match = false,
-  })  : _preferredDeviceName = preferredDeviceName.trim(),
-        _engineSampleRate = engineSampleRate > 0 ? engineSampleRate : 44100,
-        // ignore: prefer_initializing_formals
-        _matchSourceRate = match,
-        _cache = cache ?? NavidromeCache();
+  }) : _preferredDeviceName = preferredDeviceName.trim(),
+       _engineSampleRate = engineSampleRate > 0 ? engineSampleRate : 44100,
+       // ignore: prefer_initializing_formals
+       _matchSourceRate = match,
+       _cache = cache ?? NavidromeCache();
 
   final void Function(String)? onLog;
   final void Function()? onCacheReady;
@@ -71,6 +72,15 @@ class NavidromeAudio {
   int _streamTotal = 0;
   final Set<int> _pendingOffsets = <int>{};
   static const int _chunkSize = 64 * 1024;
+  static const Duration _httpTimeout = Duration(seconds: 12);
+  static const Duration _streamIdleTimeout = Duration(seconds: 20);
+
+  // After a seek the engine may briefly keep reporting the previous position
+  // while a pull-buffer stream resolves the new offset. Hold the published
+  // position at the seek target until the engine adopts it (bounded), so the
+  // ticker cannot yank the progress bar back to where it was.
+  Duration? _seekTarget;
+  DateTime _seekHoldUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Reported state, mirrored into the broadcast controllers below.
   Duration _position = Duration.zero;
@@ -103,6 +113,9 @@ class NavidromeAudio {
       _localReady?.future ?? Future<void>.value();
 
   bool get isPlaying => _playing;
+  /// Sample rate the SoLoud engine is currently running at. The spectrum
+  /// display uses it to place bars on a real frequency axis.
+  int get engineSampleRate => _engineSampleRate;
   Duration? get duration => _duration > Duration.zero ? _duration : null;
   Duration get position => _position;
   Stream<Duration> get positionStream => _positionCtrl.stream;
@@ -116,7 +129,8 @@ class NavidromeAudio {
     required String songId,
   }) {
     final q = <String, String>{"id": songId, ...auth.query()}..remove("f");
-    return "http://$host/rest/stream?${Uri(queryParameters: q).query}";
+    // host may be "ip:port" or a full https:// URL; never blind-prefix it.
+    return "${subsonicOriginOf(host)}/rest/stream?${Uri(queryParameters: q).query}";
   }
 
   Future<void> _ensureEngine() async {
@@ -183,9 +197,8 @@ class NavidromeAudio {
   /// Rebuild the engine at the decoded source rate. Only called between
   /// tracks, after the previous voice is stopped, never during playback.
   Future<void> _applySourceRate(int sourceRate) async {
-    final wanted = _matchSourceRate &&
-            sourceRate >= 44100 &&
-            sourceRate <= 384000
+    final wanted =
+        _matchSourceRate && sourceRate >= 44100 && sourceRate <= 384000
         ? sourceRate
         : _engineSampleRate;
     if (!_initialized) {
@@ -193,6 +206,7 @@ class NavidromeAudio {
       return;
     }
     if (wanted == _engineSampleRate) return;
+    final previous = _engineSampleRate;
     try {
       if (_visualizationEnabled) _engine.setVisualizationEnabled(false);
       _engine.deinit();
@@ -206,8 +220,24 @@ class NavidromeAudio {
       _applyEq();
       _log("引擎按源采样率重建：$wanted Hz");
     } catch (e) {
-      _log("引擎重建失败，沿用原采样率：$e");
-      _initialized = true;
+      _log("引擎重建失败，回退原采样率：$e");
+      // The old engine was already torn down: rebuild it at the previous rate
+      // so playback can continue. Only mark the engine usable once init
+      // actually succeeds; a failed rebuild must leave `_initialized` false
+      // so the next _ensureEngine() retries instead of using a dead engine.
+      _initialized = false;
+      try {
+        _engineSampleRate = previous;
+        await _engine.init(sampleRate: previous);
+        _initialized = true;
+        _refreshDeviceState();
+        await _applyPreferredDevice();
+        if (_visualizationEnabled) _safeEnableVisualization();
+        _applyEq();
+      } catch (e2) {
+        _log("引擎回退失败：${e2.toString().split("\n").first}");
+        _initialized = false;
+      }
     }
   }
 
@@ -315,14 +345,16 @@ class NavidromeAudio {
 
     // Warm a local copy in the background so the next play is instant and
     // offline-capable. This never interrupts the current stream.
-    unawaited(_warmCache(
-      url: url,
-      key: key,
-      id: id,
-      gen: gen,
-      song: song,
-      ready: ready,
-    ));
+    unawaited(
+      _warmCache(
+        url: url,
+        key: key,
+        id: id,
+        gen: gen,
+        song: song,
+        ready: ready,
+      ),
+    );
   }
 
   /// Play a file directly from the user's local music library.
@@ -401,9 +433,11 @@ class NavidromeAudio {
       if (cacheHit) onCacheReady?.call();
       return true;
     } catch (e) {
-      _log(cacheHit
-          ? "本地缓存播放失败，改用网络流：${e.toString().split("\n").first}"
-          : "本地文件播放失败：${e.toString().split("\n").first}");
+      _log(
+        cacheHit
+            ? "本地缓存播放失败，改用网络流：${e.toString().split("\n").first}"
+            : "本地文件播放失败：${e.toString().split("\n").first}",
+      );
       // Never touch _source here: a newer play request may have published its
       // own source while loadFile was failing. The failed load has no source
       // to dispose; just fall back to the network stream path.
@@ -417,11 +451,8 @@ class NavidromeAudio {
 
   void _startHandle(int gen, {Duration? initialPosition}) {
     if (!_isCurrent(gen) || _source == null) return;
-    _handle = _engine.play(
-      _source!,
-      volume: _volume,
-      looping: _looping,
-    );
+    _seekTarget = null;
+    _handle = _engine.play(_source!, volume: _volume, looping: _looping);
     if (initialPosition != null && initialPosition > Duration.zero) {
       _engine.seek(_handle!, initialPosition);
     }
@@ -432,7 +463,7 @@ class NavidromeAudio {
 
   Future<int> _fetchContentLength(String url) async {
     try {
-      final res = await _http.head(Uri.parse(url));
+      final res = await _http.head(Uri.parse(url)).timeout(_httpTimeout);
       final len = res.headers['content-length'];
       final parsed = int.tryParse(len ?? '') ?? 0;
       if (parsed > 0) return parsed;
@@ -441,11 +472,11 @@ class NavidromeAudio {
     try {
       final req = http.Request('GET', Uri.parse(url))
         ..headers['Range'] = 'bytes=0-0';
-      final res = await _http.send(req);
+      final res = await _http.send(req).timeout(_httpTimeout);
       final range = res.headers['content-range'] ?? '';
-      final match = RegExp(r'bytes\s+\d+-(\d+)/(\d+)').firstMatch(range);
+      final match = RegExp(r"bytes\s+\d+-(\d+)/(\d+)").firstMatch(range);
       final total = int.tryParse(match?.group(2) ?? '') ?? 0;
-      await res.stream.drain<void>();
+      await res.stream.drain<void>().timeout(_httpTimeout);
       if (total > 0) return total;
     } catch (_) {}
     return 0;
@@ -458,13 +489,31 @@ class NavidromeAudio {
     if (!_pendingOffsets.add(offset)) return;
     try {
       final end = (offset + _chunkSize - 1).clamp(0, _streamTotal - 1);
+      final expected = end - offset + 1;
       final req = http.Request('GET', Uri.parse(url))
         ..headers['Range'] = 'bytes=$offset-$end';
-      final res = await _http.send(req);
-      if (res.statusCode != 206 && res.statusCode != 200) return;
-      final bytes = await res.stream.toBytes();
-      if (bytes.isNotEmpty && _generation == gen && _source != null) {
-        _engine.addPullBufferDataStream(_source!, bytes, offset: offset);
+      final res = await _http.send(req).timeout(_httpTimeout);
+      if (_generation != gen) {
+        await res.stream.drain<void>().timeout(const Duration(seconds: 5));
+        return;
+      }
+      if (res.statusCode == 206 || (res.statusCode == 200 && offset == 0)) {
+        // Read at most the requested range: if a server ignores `Range` and
+        // answers 200 with the whole track, buffering the full body here
+        // would spike memory for no benefit.
+        final bytes = await _readLimitedBytes(
+          res.stream,
+          expected,
+          _streamIdleTimeout,
+        );
+        if (bytes.isNotEmpty && _generation == gen && _source != null) {
+          _engine.addPullBufferDataStream(_source!, bytes, offset: offset);
+        }
+      } else {
+        // Drain so the connection can be reused / closed cleanly.
+        try {
+          await res.stream.drain<void>().timeout(const Duration(seconds: 5));
+        } catch (_) {}
       }
     } catch (_) {
     } finally {
@@ -516,7 +565,26 @@ class NavidromeAudio {
         return;
       }
 
-      final p = _engine.getPosition(handle);
+      Duration p;
+      try {
+        p = _engine.getPosition(handle);
+      } catch (_) {
+        return;
+      }
+      final target = _seekTarget;
+      if (target != null) {
+        final settled = (p - target).abs() <= const Duration(seconds: 1);
+        if (settled) {
+          _seekTarget = null;
+        } else if (DateTime.now().isBefore(_seekHoldUntil)) {
+          // Pending seek: keep the UI at the target instead of snapping back
+          // to the stale pre-seek position.
+          return;
+        } else {
+          // The engine never adopted the seek; fall back to its real position.
+          _seekTarget = null;
+        }
+      }
       if (p > _position || p < _position - const Duration(seconds: 1)) {
         _position = p;
         _positionCtrl.add(p);
@@ -528,7 +596,10 @@ class NavidromeAudio {
     if (_playing == playing) return;
     _playing = playing;
     _stateCtrl.add(
-      PlayerState(playing, playing ? ProcessingState.ready : ProcessingState.idle),
+      PlayerState(
+        playing,
+        playing ? ProcessingState.ready : ProcessingState.idle,
+      ),
     );
   }
 
@@ -558,6 +629,7 @@ class NavidromeAudio {
     }
     _pendingOffsets.clear();
     _streamTotal = 0;
+    _seekTarget = null;
     _position = Duration.zero;
     _duration = Duration.zero;
     _playing = false;
@@ -577,12 +649,25 @@ class NavidromeAudio {
     _setPlaying(false);
   }
 
-  Future<void> seek(Duration position) async {
+  /// Seek the current voice. Returns false when there is nothing to seek or
+  /// when the engine rejects the call; `_position` is only updated on success
+  /// so the UI can fall back to the real playback position.
+  Future<bool> seek(Duration position) async {
     final h = _handle;
-    if (h == null || !_initialized) return;
-    _engine.seek(h, position);
-    _position = position;
-    _positionCtrl.add(position);
+    if (h == null || !_initialized || _disposed) return false;
+    var target = position.isNegative ? Duration.zero : position;
+    if (_duration > Duration.zero && target > _duration) target = _duration;
+    try {
+      _engine.seek(h, target);
+    } catch (e) {
+      _log("seek 失败：${e.toString().split("\n").first}");
+      return false;
+    }
+    _position = target;
+    _seekTarget = target;
+    _seekHoldUntil = DateTime.now().add(const Duration(milliseconds: 2500));
+    _positionCtrl.add(target);
+    return true;
   }
 
   Future<void> setVolume(double volume) async {
@@ -650,10 +735,7 @@ class NavidromeAudio {
     }
   }
 
-  void configureOutput({
-    int? sampleRate,
-    bool? matchSourceRate,
-  }) {
+  void configureOutput({int? sampleRate, bool? matchSourceRate}) {
     if (sampleRate != null && sampleRate > 0) _engineSampleRate = sampleRate;
     if (matchSourceRate != null) _matchSourceRate = matchSourceRate;
   }
@@ -682,15 +764,15 @@ class NavidromeAudio {
     _visualizationEnabled = enabled;
     if (!_initialized) return;
     try {
-      // Match the LMS visualization bridge: same 2048-point Blackman
-      // analysis window, same -60..-12 dB display span after accounting
-      // for the extra 2/N gain LMS applies, and no native extra smoothing
-      // on top of the shared SpectrumSmoother used by both paths.
+      // Match the LMS visualization bridge: same rate-aware window length
+      // (fftWindowSizeForSampleRate, ~45 ms), the same |X|/N dB window
+      // (-66..-18, LMS's 2/N scale is halved before mapping) and no native
+      // extra smoothing on top of the shared SpectrumSmoother.
       _engine.setFftSmoothing(0);
-      _engine.setFftDecibelRange(-66, -18);
+      _engine.setFftDecibelRange(kSpectrumFloorDb, kSpectrumCeilingDb);
       _engine.setVisualizationEnabled(
         enabled,
-        windowSize: 2048,
+        windowSize: fftWindowSizeForSampleRate(_engineSampleRate),
         kind: VisualizationKind.fft,
         channel: VisualizationChannel.merged,
       );
@@ -701,11 +783,7 @@ class NavidromeAudio {
 
   /// Apply the parametric EQ to SoLoud's global filter chain. Global means
   /// it survives every track change, unlike a per-source filter.
-  void configureEq({
-    bool? enabled,
-    bool? bypass,
-    List<EqBand>? bands,
-  }) {
+  void configureEq({bool? enabled, bool? bypass, List<EqBand>? bands}) {
     if (enabled != null) _eqEnabled = enabled;
     if (bypass != null) _eqBypass = bypass;
     if (bands != null) _eqBands = List<EqBand>.from(bands);
@@ -767,4 +845,43 @@ class NavidromeAudio {
   }
 
   void _log(String line) => onLog?.call(line);
+}
+
+/// Reads at most [maxBytes] from [stream] and cancels the subscription once
+/// the cap is reached or the stream stalls for [idleTimeout]. Prevents an
+/// ignored HTTP Range header from buffering a whole track in memory.
+Future<Uint8List> _readLimitedBytes(
+  Stream<List<int>> stream,
+  int maxBytes,
+  Duration idleTimeout,
+) {
+  final done = Completer<Uint8List>();
+  final builder = BytesBuilder(copy: false);
+  late final StreamSubscription<List<int>> sub;
+  sub = stream.timeout(idleTimeout).listen(
+    (chunk) {
+      if (done.isCompleted) return;
+      final room = maxBytes - builder.length;
+      if (room <= 0) {
+        unawaited(sub.cancel());
+        done.complete(builder.takeBytes());
+        return;
+      }
+      if (chunk.length > room) {
+        builder.add(chunk.sublist(0, room));
+        unawaited(sub.cancel());
+        done.complete(builder.takeBytes());
+        return;
+      }
+      builder.add(chunk);
+    },
+    onError: (Object e, StackTrace st) {
+      if (!done.isCompleted) done.completeError(e, st);
+    },
+    onDone: () {
+      if (!done.isCompleted) done.complete(builder.takeBytes());
+    },
+    cancelOnError: true,
+  );
+  return done.future;
 }

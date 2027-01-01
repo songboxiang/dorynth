@@ -10,20 +10,28 @@
 // Kept free of Flutter/IO so the command shapes and parsers are unit-testable.
 
 // Build the JSON-RPC params that add [slaveId] into the group of [masterId].
-List<dynamic> lmsSyncAddParams(String masterId, String slaveId) =>
-    <dynamic>[masterId, <dynamic>["sync", slaveId]];
+List<dynamic> lmsSyncAddParams(String masterId, String slaveId) => <dynamic>[
+  masterId,
+  <dynamic>["sync", slaveId],
+];
 
 /// Build the params that remove [playerId] from its sync group.
-List<dynamic> lmsSyncRemoveParams(String playerId) =>
-    <dynamic>[playerId, <dynamic>["sync", "-"]];
+List<dynamic> lmsSyncRemoveParams(String playerId) => <dynamic>[
+  playerId,
+  <dynamic>["sync", "-"],
+];
 
 /// Build the params that query which players [playerId] is synced with.
-List<dynamic> lmsSyncQueryParams(String playerId) =>
-    <dynamic>[playerId, <dynamic>["sync", "?"]];
+List<dynamic> lmsSyncQueryParams(String playerId) => <dynamic>[
+  playerId,
+  <dynamic>["sync", "?"],
+];
 
 /// Params for listing every sync group on the server.
-List<dynamic> get lmsSyncGroupsParams =>
-    <dynamic>["", <dynamic>["syncgroups", "?"]];
+List<dynamic> get lmsSyncGroupsParams => <dynamic>[
+  "",
+  <dynamic>["syncgroups", "?"],
+];
 
 Map<String, dynamic> _result(Map<String, dynamic> root) {
   final r = root["result"];

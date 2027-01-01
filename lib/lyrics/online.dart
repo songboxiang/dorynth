@@ -29,7 +29,10 @@ class LyricHit {
   });
 
   String get label {
-    final parts = <String>[if (artist.isNotEmpty) artist, if (album.isNotEmpty) album];
+    final parts = <String>[
+      if (artist.isNotEmpty) artist,
+      if (album.isNotEmpty) album,
+    ];
     return parts.isEmpty ? title : "$title · ${parts.join(" · ")}";
   }
 }
@@ -46,9 +49,13 @@ Future<String> _get(
   );
   headers.forEach((key, value) => req.headers.set(key, value));
   final resp = await req.close().timeout(timeout);
-  final body = await utf8.decoder.bind(resp).join();
-  if (resp.statusCode != 200) throw Exception("HTTP ${resp.statusCode}");
-  return body;
+  if (resp.statusCode != 200) {
+    try {
+      await resp.drain<void>().timeout(timeout);
+    } catch (_) {}
+    throw Exception("HTTP ${resp.statusCode}");
+  }
+  return await utf8.decoder.bind(resp).timeout(timeout).join();
 }
 
 String _query(String value) => Uri.encodeQueryComponent(value.trim());
@@ -83,7 +90,9 @@ List<Map<String, dynamic>> _songMaps(dynamic decoded) {
   }
   // QQ: data.song.list
   final data = root["data"];
-  if (data is Map && data["song"] is Map && (data["song"] as Map)["list"] is List) {
+  if (data is Map &&
+      data["song"] is Map &&
+      (data["song"] as Map)["list"] is List) {
     return _songMaps((data["song"] as Map)["list"]);
   }
   return const <Map<String, dynamic>>[];
@@ -99,7 +108,8 @@ String _textOf(dynamic value) {
 String _decodeLyricContent(dynamic decoded) {
   var raw = "";
   if (decoded is Map<String, dynamic>) {
-    raw = (decoded["lyric"] ?? decoded["lrc"] ?? decoded["content"] ?? "").toString();
+    raw = (decoded["lyric"] ?? decoded["lrc"] ?? decoded["content"] ?? "")
+        .toString();
     if (raw.isEmpty && decoded["data"] is Map) {
       raw = _decodeLyricContent(decoded["data"] as Map<String, dynamic>);
     }
@@ -166,7 +176,11 @@ Future<List<LyricHit>> _netease(String title, String artist) async {
   ];
 }
 
-Future<List<LyricHit>> _kugou(String title, String artist, int durationMs) async {
+Future<List<LyricHit>> _kugou(
+  String title,
+  String artist,
+  int durationMs,
+) async {
   final query = "$title $artist".trim();
   if (query.isEmpty) return const <LyricHit>[];
   final headers = <String, String>{"Referer": "https://www.kugou.com/"};
@@ -285,7 +299,8 @@ Future<String> fetchOnlineLyricText(
     case "custom":
       final server = servers.firstWhere(
         (s) => s.id == hit.customServerId,
-        orElse: () => const LyricServer(id: "", name: "", searchUrl: "", lyricUrl: ""),
+        orElse: () =>
+            const LyricServer(id: "", name: "", searchUrl: "", lyricUrl: ""),
       );
       if (server.lyricUrl.isEmpty) return "";
       final url = _fillTemplate(server.lyricUrl, <String, String>{

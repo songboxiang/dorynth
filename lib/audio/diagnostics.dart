@@ -18,10 +18,13 @@ class AudioCheck {
 
   /// Human-readable name of the check.
   final String label;
+
   /// Whether the check passed.
   final bool ok;
+
   /// Explanation shown next to the check.
   final String detail;
+
   /// 0 = pass, 1 = warning, 2 = critical failure.
   final int level;
 
@@ -38,6 +41,7 @@ class AudioDiagnostic {
 
   final List<AudioCheck> checks;
   final String verdict;
+
   /// 0..100 confidence that the path is bit-perfect.
   final int score;
   final String reportText;
@@ -134,17 +138,13 @@ AudioDiagnostic buildAudioDiagnostic({
       detail: !isLms
           ? "当前非 LMS 轨：Navidrome/SoLoud 经系统混音，没有 squeezelite 独占输出开关。"
           : (params.allowResample
-              ? "独占输出未开启 → -a $params.latencyMs:1，macOS 可重采样，非 bit-perfect。"
-              : "独占输出已开启 → -a $params.latencyMs:0，禁止 macOS 重采样。"),
+                ? "独占输出未开启 → -a $params.latencyMs:1，macOS 可重采样，非 bit-perfect。"
+                : "独占输出已开启 → -a $params.latencyMs:0，禁止 macOS 重采样。"),
     ),
   );
 
   checks.add(
-    AudioCheck(
-      label: "独占输出能力边界",
-      ok: true,
-      detail: lmsExclusiveBoundary,
-    ),
+    AudioCheck(label: "独占输出能力边界", ok: true, detail: lmsExclusiveBoundary),
   );
 
   final deviceChosen = params.device.trim().isNotEmpty;
@@ -217,8 +217,8 @@ AudioDiagnostic buildAudioDiagnostic({
   final verdict = score >= 85
       ? "高度可信：配置与日志均指向 bit-perfect 码率直通（非设备独占）。"
       : (score >= 60
-          ? "基本可信：仍有项目待确认，请按下方步骤人工复核。"
-          : "尚不能证明 bit-perfect：请先修正未通过项。");
+            ? "基本可信：仍有项目待确认，请按下方步骤人工复核。"
+            : "尚不能证明 bit-perfect：请先修正未通过项。");
 
   final buf = StringBuffer()
     ..writeln("DORYNTH 音频链路诊断报告")
@@ -241,7 +241,9 @@ AudioDiagnostic buildAudioDiagnostic({
     ..writeln("")
     ..writeln("人工复核步骤（最终证明）：")
     ..writeln("1. 打开 macOS「音频 MIDI 设置」，选中 USB DAC，观察当前格式是否随曲目采样率切换。")
-    ..writeln("2. 播放 44.1kHz 与 96kHz 各一首，设备格式应分别显示 44100 / 96000，恒定 48kHz 即为被重采样。")
+    ..writeln(
+      "2. 播放 44.1kHz 与 96kHz 各一首，设备格式应分别显示 44100 / 96000，恒定 48kHz 即为被重采样。",
+    )
     ..writeln("3. DSD 曲目请确认 DAC 点亮 DSD/DoP 指示灯；亮 PCM 灯说明被转码。")
     ..writeln("4. 追求硬证据：用 1kHz 测试音回录做 FFT，出现镜像频率/杂散即存在 SRC。");
 

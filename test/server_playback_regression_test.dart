@@ -15,7 +15,9 @@ void main() {
 
   setUpAll(() {
     audio = File("lib/navidrome/audio.dart").readAsStringSync();
-    mainSource = File("lib/main.dart").readAsStringSync();
+    mainSource =
+        File("lib/main.dart").readAsStringSync() +
+        File("lib/home_settings.dart").readAsStringSync();
     settings = File("lib/core/settings.dart").readAsStringSync();
     services = File("lib/core/services.dart").readAsStringSync();
   });
@@ -34,7 +36,7 @@ void main() {
       expect(source, isNot(contains("/Users/song")));
     }
     expect(settings, contains('this.lmsHost = ""'));
-    expect(settings, contains('host: "",'));
+    expect(settings, contains('host: ""'));
     expect(settings, contains('const String defaultNavCredsPath = "";'));
   });
 
@@ -49,7 +51,6 @@ void main() {
       isNot(contains("Navigator.of(nav).pop()")),
     );
   });
-
 
   test("LMS spectrum reattaches after a library switch", () {
     final vis = File("lib/home_vis.dart").readAsStringSync();
@@ -67,11 +68,22 @@ void main() {
   test("server switch waits for catalogue refresh and reports completion", () {
     // The spinner must stay up until the new server's library is populated;
     // otherwise returning to Library shows a transient empty view.
-    expect(mainSource, contains("await _loadAlbums(force: true, quiet: true).timeout("));
+    expect(
+      mainSource,
+      contains("await _loadAlbums(force: true, quiet: true).timeout("),
+    );
     expect(mainSource, contains("await _loadLmsAlbums();"));
     expect(mainSource, contains('tr("切换完成 · {0}"'));
-    expect(mainSource, contains("Future<void> _loadAlbums({bool force = false, bool quiet = false})"));
-    expect(mainSource.after("final target = _navidromeTarget();"), contains('"未连接 · 凭证不完整"'));
+    expect(
+      mainSource,
+      contains(
+        "Future<void> _loadAlbums({bool force = false, bool quiet = false})",
+      ),
+    );
+    expect(
+      mainSource.after("final target = _navidromeTarget();"),
+      contains('"未连接 · 凭证不完整"'),
+    );
     expect(mainSource.after("曲库加载失败"), contains('"未连接 · 曲库加载失败"'));
   });
 
@@ -80,11 +92,17 @@ void main() {
     final runner = File("lib/squeezelite/core_runner.dart").readAsStringSync();
     expect(vis, contains("if (_coreBusy) return;"));
     expect(vis, contains("await _withCoreTransition"));
-    expect(mainSource, contains("Future<void> _startCore(LmsTarget target) =>"));
+    expect(
+      mainSource,
+      contains("Future<void> _startCore(LmsTarget target) =>"),
+    );
     // _stopCore now resolves its feedback banner after the serialized
     // transition; the important contract is that it still routes through
     // _withCoreTransition (which owns the _coreTransition queue).
-    expect(mainSource, contains("await _withCoreTransition(_stopCoreUnlocked);"));
+    expect(
+      mainSource,
+      contains("await _withCoreTransition(_stopCoreUnlocked);"),
+    );
     expect(mainSource, contains("await _coreTransition;"));
     expect(runner, contains("visualization: visualization,"));
   });

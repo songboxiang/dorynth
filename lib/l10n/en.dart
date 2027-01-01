@@ -1,5 +1,28 @@
 const Map<String, String> enStrings = <String, String>{
+  "SLIM 端口": "SLIM port",
+  "端口": "Port",
+  "用户名": "Username",
+  "已选择目录：{0}": "Selected folder: {0}",
+  "选择目录": "Choose Folder",
+  "完成设置": "Finish Setup",
+  "上一步": "Back",
+  "下一步": "Next",
+  "先跳过，直接进入": "Skip for now",
+  "索引本机音乐文件": "Index the music files on this Mac",
+  "连接 Navidrome / OpenSubsonic 服务器":
+      "Connect to a Navidrome / OpenSubsonic server",
+  "连接你的 Lyrion / Logitech Media Server":
+      "Connect to your Lyrion / Logitech Media Server",
+  "曲库可以在设置中随时添加或切换。": "Libraries can be added or switched anytime in Settings.",
+  "选择要使用的音乐曲库": "Choose your music library",
+  "语言随时可以在设置中更改。": "You can change the language anytime in Settings.",
+  "选择界面语言": "Choose your language",
+  "本向导将帮助你选择界面语言并配置第一个音乐曲库。": "This wizard helps you pick a language and set up your first music library.",
+  "欢迎使用 Dorynth": "Welcome to Dorynth",
   // Navigation and common actions
+  "外观": "Appearance",
+  "皮肤": "Skin",
+  "皮肤即时生效；第三方皮肤接口将在后续版本提供。": "Skins apply instantly; third-party skin packs arrive in a later release.",
   "设置": "Settings",
   "服务器": "Server",
   "缓存": "Cache",
@@ -76,7 +99,8 @@ const Map<String, String> enStrings = <String, String>{
 
   // Help page
   "使用手册": "User Manual",
-  "从连接服务器到日常播放的简明指南。": "A concise guide from connecting a server to everyday playback.",
+  "从连接服务器到日常播放的简明指南。":
+      "A concise guide from connecting a server to everyday playback.",
   "一、连接音乐服务器": "1. Connect a Music Server",
   "二、浏览与播放": "2. Browse and Play",
   "三、收藏与自建歌单": "3. Favorites and Playlists",
@@ -86,7 +110,8 @@ const Map<String, String> enStrings = <String, String>{
   "七、常见问题": "7. FAQ",
 
   // Language settings
-  "语言切换后立即生效，无需重启应用。": "Language changes take effect immediately; no restart is needed.",
+  "语言切换后立即生效，无需重启应用。":
+      "Language changes take effect immediately; no restart is needed.",
   "界面语言说明": "Choose the language used across the interface. Professional terms such as squeezelite, bit-perfect and DoP are kept in their original form.",
 
   // Misc status
@@ -103,7 +128,7 @@ const Map<String, String> enStrings = <String, String>{
   "艺术家": "Artist",
   "流派": "Genre",
   "年份": "Year",
-// Additional interface strings
+  // Additional interface strings
   "DSD over PCM 直通（-D）": "DSD over PCM passthrough (-D)",
   "LMS 版本": "LMS Version",
   "LMS 音乐服务器": "LMS Music Server",
@@ -179,7 +204,8 @@ const Map<String, String> enStrings = <String, String>{
   "输出设备": "Output Device",
   "运行日志": "Runtime Logs",
   "返回索引": "Back to Index",
-  "还没有收藏歌曲，点曲目右侧红心即可收藏": "No favorites yet. Tap the heart next to a track to add it.",
+  "还没有收藏歌曲，点曲目右侧红心即可收藏":
+      "No favorites yet. Tap the heart next to a track to add it.",
   "退出专注模式": "Exit Focus Mode",
   "退出大屏": "Exit Big Screen",
   "选择输出设备（-o）": "Select Output Device (-o)",
@@ -234,7 +260,8 @@ const Map<String, String> enStrings = <String, String>{
   "仅作用于 Navidrome 播放链路。": "Navidrome playback only.",
   "从自建歌单播放": "Play from custom playlist",
   "内网地址（IP:端口）": "LAN address (IP:port)",
-  "凭证不完整，请填写账号密码或凭证路径": "Incomplete credentials: enter username/password or a credentials path",
+  "凭证不完整，请填写账号密码或凭证路径":
+      "Incomplete credentials: enter username/password or a credentials path",
   "凭证路径（账号密码为空时读取）": "Credentials path (used when username/password empty)",
   "刮削专辑/艺人资料": "Fetch album/artist metadata",
   "取消收藏": "Remove from favorites",
@@ -295,8 +322,10 @@ const Map<String, String> enStrings = <String, String>{
   "ESC 退出专注": "Press ESC to exit Focus",
   "LMS · squeezelite 旁路": "LMS · squeezelite passthrough",
   "LMS 模式由 squeezelite 在服务器端解码，无法使用本机 PEQ；频谱可由 -v 旁路读取。": "In LMS mode decoding happens on the server via squeezelite, so local PEQ is unavailable; the spectrum can still be read through the -v passthrough.",
-  "Lyrion / Logitech Media Server · squeezelite 播放": "Lyrion / Logitech Media Server · squeezelite playback",
-  "Navidrome / OpenSubsonic REST · 应用内播放": "Navidrome / OpenSubsonic REST · in-app playback",
+  "Lyrion / Logitech Media Server · squeezelite 播放":
+      "Lyrion / Logitech Media Server · squeezelite playback",
+  "Navidrome / OpenSubsonic REST · 应用内播放":
+      "Navidrome / OpenSubsonic REST · in-app playback",
   "Navidrome 曲目在后台边下边播并保存为本地文件，用于精确拖动进度条。缓存不影响起播；切歌时按容量与过期策略自动清理。": "Navidrome tracks stream in the background and are saved locally for precise seeking. Caching never delays playback; old files are cleaned up automatically by size and age when tracks change.",
   "Navidrome 经 SoLoud 走系统混音器，其他应用仍可发声；这不是 Audirvana 式设备独占。": "Navidrome plays through SoLoud and the system mixer, so other apps can still produce sound; this is not Audirvana-style device exclusivity.",
   "OpenSubsonic / Navidrome：点“添加服务器”，填写内网地址与账号；有外网地址时一并填写，App 会自动在内外网之间选择。": "OpenSubsonic / Navidrome: tap \"Add server\", enter the LAN address and account; fill in the WAN address too if you have one, and the app will choose between them automatically.",
@@ -310,7 +339,8 @@ const Map<String, String> enStrings = <String, String>{
   "{0} 个文件": "{0} files",
   "{0} 条 · {1} KiB · 最旧 {2} 天\n": "{0} entries · {1} KiB · oldest {2} days\n",
   "{0} 首 · {1} KiB": "{0} tracks · {1} KiB",
-  "一个专注于本地曲库与网络音乐服务器的桌面播放终端。": "A desktop player focused on local libraries and network music servers.",
+  "一个专注于本地曲库与网络音乐服务器的桌面播放终端。":
+      "A desktop player focused on local libraries and network music servers.",
   "上下拖动推子微调，每格 0.25 dB；左侧刻度与推子上的数值显示实际增益。": "Drag the faders for fine adjustment in 0.25 dB steps; the scale and the value on each fader show the actual gain.",
   "专辑简介": "Album notes",
   "专辑详情": "Album details",
@@ -344,7 +374,8 @@ const Map<String, String> enStrings = <String, String>{
   "失败": "Failed",
   "尚未扫描。上一次使用的设备会自动作为默认值；点「扫描设备」列出可用输出。": "Not scanned yet. The last used device is selected by default; tap Scan to list available outputs.",
   "尚未检查": "Not checked yet",
-  "尚未连接 LMS 播放器，连接后即可选择同步。": "No LMS player connected yet; connect one to enable sync selection.",
+  "尚未连接 LMS 播放器，连接后即可选择同步。":
+      "No LMS player connected yet; connect one to enable sync selection.",
   "已下载歌词": "Downloaded lyrics",
   "已从 {0} 补全资料": "Metadata completed from {0}",
   "已停止": "Stopped",
@@ -388,7 +419,8 @@ const Map<String, String> enStrings = <String, String>{
   "服务器列表可切换/添加/修改/删除；输出设备、DSP 与频谱在独立的「音质」标签页。": "The server list supports switching, adding, editing and deleting; output device, DSP and spectrum are on the separate Audio Quality tab.",
   "服务器曲库为空": "Server library is empty",
   "服务器未提供更多资料": "No more metadata from the server",
-  "服务器未提供歌词，点「更换歌词」从网上搜索。": "The server has no lyrics; tap \"Change lyrics\" to search online.",
+  "服务器未提供歌词，点「更换歌词」从网上搜索。":
+      "The server has no lyrics; tap \"Change lyrics\" to search online.",
   "服务器缺少歌手头像、艺人简介、专辑介绍或曲目资料时，点面板中的“联网补全”从豆瓣等公开来源刮削。": "When the server lacks artist images, bios, album notes or track details, tap \"Fetch online\" in the panel to scrape public sources such as Douban.",
   "未启动": "Not started",
   "未检测": "Not detected",
@@ -399,7 +431,8 @@ const Map<String, String> enStrings = <String, String>{
   "未连接 · 曲库加载失败": "Disconnected · library load failed",
   "本地数据库写入失败：{0}": "Local database write failed: {0}",
   "本地歌词 · {0}": "Local lyrics · {0}",
-  "本软件按“原样”提供，不提供任何明示或暗示的保证。": "This software is provided \"as is\", without warranties of any kind.",
+  "本软件按“原样”提供，不提供任何明示或暗示的保证。":
+      "This software is provided \"as is\", without warranties of any kind.",
   "来源：{0}": "Source: {0}",
   "标签后的列表下拉按钮可从当前服务器的自建歌单选择一张，整体替换队列并从第一首播放。": "The dropdown next to the tabs selects a custom playlist from the current server, replacing the queue and playing from its first track.",
   "核心加 -v 旁路导出；在「音质」页或播放器实时频谱入口查看。": "The core exports PCM via -v passthrough; view it on the Audio Quality page or from the player spectrum button.",
@@ -432,9 +465,11 @@ const Map<String, String> enStrings = <String, String>{
   "琥珀曲线是频响包络，底部刻度为近似频率（40 Hz–20 kHz 对数轴）。LMS 走 squeezelite -v 旁路共享内存；Navidrome 走 SoLoud FFT，两者都是 16-bit 可视化副本，不影响音频输出与码率直通。": "The amber curve is the frequency-response envelope; the bottom scale shows approximate frequencies on a 40 Hz–20 kHz log axis. LMS reads squeezelite -v shared memory, Navidrome uses SoLoud FFT; both are 16-bit visualization copies and do not affect audio output or bitrate passthrough.",
   "用户名（可留空，用配置文件）": "Username (optional, use config file)",
   "目标延迟毫秒（-a 第一段）": "Target latency in ms (-a first value)",
-  "确定要从服务器删除「{0}」吗？此操作不可撤销。": "Delete \"{0}\" from the server? This cannot be undone.",
+  "确定要从服务器删除「{0}」吗？此操作不可撤销。":
+      "Delete \"{0}\" from the server? This cannot be undone.",
   "离线": "Offline",
-  "等待音频数据，开始播放后显示频谱": "Waiting for audio data; the spectrum appears after playback starts",
+  "等待音频数据，开始播放后显示频谱":
+      "Waiting for audio data; the spectrum appears after playback starts",
   "管理策略：超过容量上限时按最近访问时间淘汰最旧文件（保留当前播放曲目）；超过过期天数未使用的文件在启动时自动清理；手动清理不会删除正在播放的缓存。预缓存会先等当前曲目缓存完成，再按顺序下载后续曲目；容量不足时自动跳过。": "Policy: when the size limit is exceeded, the least recently accessed files are evicted (the current track is kept); unused files older than the expiry period are cleaned at startup; manual cleanup never removes the playing track. Prefetch waits for the current track to finish caching, then downloads upcoming tracks in order, skipping automatically when space is low.",
   "纯音乐 / 暂无歌词": "Instrumental / no lyrics",
   "联网补全": "Fetch online",
@@ -457,7 +492,8 @@ const Map<String, String> enStrings = <String, String>{
   "过期与超出 8 MiB 的条目会在启动时自动清理。": "Expired entries and those over 8 MiB are cleaned automatically at startup.",
   "还没有歌单\n点右上角 + 新建": "No playlists yet\nTap + at the top right to create one",
   "这个歌单还没有曲目\n从曲库右键「添加到歌单」": "This playlist has no tracks\nRight-click a track in the library and choose Add to playlist",
-  "远端版本 {0} 落后于本地 {1}（Release 未同步）": "Remote version {0} is older than local {1} (Release not synced)",
+  "远端版本 {0} 落后于本地 {1}（Release 未同步）":
+      "Remote version {0} is older than local {1} (Release not synced)",
   "连接失败 · {0}": "Connection failed · {0}",
   "连接成功 · {0}": "Connected · {0}",
   "连接状态：{0}": "Connection status: {0}",
@@ -479,7 +515,8 @@ const Map<String, String> enStrings = <String, String>{
   "md5 缺失": "md5 missing",
   "配置已保存（上次输出设备：{0}）": "Settings saved (last output device: {0})",
   "切换到 LMS 曲库，后台开启引擎并加载曲库": "Switching to LMS library, starting engine and loading library in background",
-  "切换到 OpenSubsonic 曲库（{0}），后台加载曲库": "Switching to OpenSubsonic library ({0}), loading in background",
+  "切换到 OpenSubsonic 曲库（{0}），后台加载曲库":
+      "Switching to OpenSubsonic library ({0}), loading in background",
   "OpenSubsonic 服务器 {0} ": "OpenSubsonic server {0} ",
   "成功": "Success",
   "通过": "Pass",
@@ -535,14 +572,18 @@ const Map<String, String> enStrings = <String, String>{
   "已移除本地目录登记：{0}": "Removed local folder registration: {0}",
   "已索引 · {0} 张专辑": "Indexed · {0} albums",
   "手动输入路径": "Enter path manually",
-  "扫描完成 · 新增 {0} · 更新 {1} · 移除 {2}": "Scan complete · Added {0} · Updated {1} · Removed {2}",
+  "扫描完成 · 新增 {0} · 更新 {1} · 移除 {2}":
+      "Scan complete · Added {0} · Updated {1} · Removed {2}",
   "扫描已取消": "Scan cancelled",
   "搜索结果 · {0} 首 · {1} 张专辑": "Search results · {0} tracks · {1} albums",
   "本地扫描失败：{0}": "Local scan failed: {0}",
-  "本地文件 · SoLoud · 共享设备混音，非独占": "Local files · SoLoud · Shared mixer, non-exclusive",
+  "本地文件 · SoLoud · 共享设备混音，非独占":
+      "Local files · SoLoud · Shared mixer, non-exclusive",
   "本地文件通过 SoLoud/miniaudio 走系统混音器，其他应用仍可发声；当前为非独占播放。": "Local files use the system mixer through SoLoud/miniaudio; other apps can still play audio. Playback is non-exclusive.",
-  "本地曲库暂不支持服务端歌单": "Server playlists are not supported for the local library yet",
-  "本地曲库的队列与收藏仍可正常使用。": "Queue and favorites remain available for the local library.",
+  "本地曲库暂不支持服务端歌单":
+      "Server playlists are not supported for the local library yet",
+  "本地曲库的队列与收藏仍可正常使用。":
+      "Queue and favorites remain available for the local library.",
   "本地曲库读取失败": "Failed to read the local library",
   "本地目录已存在：{0}": "Local folder already exists: {0}",
   "本地音乐": "Local music",
@@ -559,4 +600,48 @@ const Map<String, String> enStrings = <String, String>{
   "立即扫描": "Scan now",
   "请先在设置中添加本地音乐目录。": "Add a local music folder in Settings first.",
   "选择本地目录失败：{0}": "Failed to choose a local folder: {0}",
+  "DSP 与均衡器": "DSP & EQ",
+  "LMS 与 Navidrome 的输出设备与核心参数。":
+      "Output devices and core parameters for LMS and Navidrome.",
+  "LMS 播放器同步组管理。": "Manage LMS player sync groups.",
+  "LMS 服务器": "LMS Servers",
+  "Navidrome 等 Subsonic 兼容服务器。":
+      "Subsonic-compatible servers such as Navidrome.",
+  "OpenSubsonic 服务器": "OpenSubsonic Servers",
+  "仅作用于当前 Navidrome 播放链路。":
+      "Applies only to the current Navidrome playback path.",
+  "以下参数影响底层音频链路，保持默认值即可获得推荐音质。": "These parameters affect the low-level audio path; keep defaults for the recommended sound.",
+  "关于与升级": "About & Updates",
+  "内置皮肤即时切换。": "Built-in skins switch instantly.",
+  "切换界面语言。": "Switch the interface language.",
+  "多房间同步": "Multi-room Sync",
+  "打开日志": "Open Logs",
+  "播放与音质": "Playback & Sound",
+  "服务器与曲库": "Servers & Library",
+  "服务器列表、连接与核心状态。": "Server list, connection and core status.",
+  "查看连接、刮削与升级日志。": "View connection, scraper and upgrade logs.",
+  "歌词服务器": "Lyric Sources",
+  "版本信息、检查更新与手动升级。": "Version info, update check and manual upgrade.",
+  "登记本地文件夹并扫描入库。": "Register local folders and scan them into the library.",
+  "缓存容量、过期与预缓存。": "Cache size, expiry and pre-caching.",
+  "自定义歌词内容源。": "Custom lyric content sources.",
+  "运行日志在窗口右侧抽屉中查看。": "Logs open in the drawer on the right side of the window.",
+  "连接服务器到日常播放的指南。": "Guide from server setup to daily playback.",
+  "通用": "General",
+  "频谱、均衡器与采样率重建。": "Spectrum, EQ and sample-rate reconstruction.",
+  "频谱开关与均衡器集中在这里；输出设备在「输出设备」页。": "Spectrum switches and the EQ live here; output devices are on the Output page.",
+  "频谱未开启：到 设置 → DSP 与均衡器 打开对应链路的频谱开关":
+      "Spectrum off: enable the switch under Settings → DSP & EQ.",
+  "高级参数": "Advanced",
+  "核心加 -v 旁路导出；在「DSP 与均衡器」页或播放器实时频谱入口查看。": "The core exports via the -v bypass; view it from the DSP & EQ page or the player's spectrum entry.",
+  "皮肤即时生效，切换不丢失页面状态。":
+      "Skins apply instantly; switching never loses page state.",
+  "自定义皮肤": "Custom skins",
+  "导入皮肤包（skin.json）": "Import skin pack (skin.json)",
+  "导出皮肤模板": "Export skin template",
+  "还没有自定义皮肤。先「导出皮肤模板」拿到 skin.json，修改颜色后「导入皮肤包」。": "No custom skins yet. Export the template, edit the colors, then import the pack.",
+  "作者": "Author",
+  "删除皮肤": "Delete skin",
+  "导入皮肤": "Import skin",
+  "确定删除皮肤「{0}」？正在使用时会回落到默认皮肤。": "Delete skin \"{0}\"? While active, the app falls back to the default skin.",
 };

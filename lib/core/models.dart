@@ -1,5 +1,27 @@
 import "dart:math" as math;
 
+/// Scheme-aware origin for a host that may be "ip:port" (http) or a full
+/// "https://domain[:port]" URL. Shared by every Subsonic URL builder so a
+/// full URL can never be blindly prefixed with "http://" again.
+String subsonicOriginOf(String host) {
+  final v = host.trim();
+  if (v.startsWith("http://") || v.startsWith("https://")) {
+    return Uri.parse(v).origin;
+  }
+  return "http://$v";
+}
+
+/// Repairs legacy mirror rows where a full URL was prefixed with "http://"
+/// (e.g. "http://https://host/..."). Cheap idempotent normalization applied
+/// whenever model objects are decoded from JSON or the SQLite mirror.
+String normalizeHttpUrl(String url) {
+  var v = url.trim();
+  while (v.startsWith("http://http://") || v.startsWith("http://https://")) {
+    v = v.substring("http://".length);
+  }
+  return v;
+}
+
 /// How audio is produced for a music library.
 /// LMS controls an external player (squeezelite); Navidrome streams to this client.
 enum PlaybackMode { externalPlayer, clientStream }
@@ -118,7 +140,14 @@ class AudioInfo {
   }) {
     final f = format.trim().toUpperCase();
     const losslessFormats = <String>{
-      "FLAC", "ALAC", "WAV", "AIFF", "AIF", "APE", "DSF", "DFF",
+      "FLAC",
+      "ALAC",
+      "WAV",
+      "AIFF",
+      "AIF",
+      "APE",
+      "DSF",
+      "DFF",
     };
     final isLossless = lossless ?? losslessFormats.contains(f);
     var br = bitrate.trim();
@@ -183,25 +212,25 @@ enum PlayMode { sequential, loopAll, loopOne, shuffle }
 
 extension PlayModeLabel on PlayMode {
   String get label => switch (this) {
-        PlayMode.sequential => "顺序播放",
-        PlayMode.loopAll => "列表循环",
-        PlayMode.loopOne => "单曲循环",
-        PlayMode.shuffle => "随机播放",
-      };
+    PlayMode.sequential => "顺序播放",
+    PlayMode.loopAll => "列表循环",
+    PlayMode.loopOne => "单曲循环",
+    PlayMode.shuffle => "随机播放",
+  };
   String get iconLabel => switch (this) {
-        PlayMode.sequential => "列表",
-        PlayMode.loopAll => "循环",
-        PlayMode.loopOne => "单曲",
-        PlayMode.shuffle => "随机",
-      };
+    PlayMode.sequential => "列表",
+    PlayMode.loopAll => "循环",
+    PlayMode.loopOne => "单曲",
+    PlayMode.shuffle => "随机",
+  };
 }
 
 PlayMode playModeFromString(String raw) => switch (raw) {
-      "loopAll" => PlayMode.loopAll,
-      "loopOne" => PlayMode.loopOne,
-      "shuffle" => PlayMode.shuffle,
-      _ => PlayMode.sequential,
-    };
+  "loopAll" => PlayMode.loopAll,
+  "loopOne" => PlayMode.loopOne,
+  "shuffle" => PlayMode.shuffle,
+  _ => PlayMode.sequential,
+};
 
 class PlaybackStatus {
   final String mode;
@@ -368,7 +397,7 @@ class AlbumInfo {
       name: (m["name"] ?? "").toString(),
       artist: (m["artist"] ?? "").toString(),
       artistId: (m["artistId"] ?? "").toString(),
-      coverUrl: (m["coverUrl"] ?? "").toString(),
+      coverUrl: normalizeHttpUrl((m["coverUrl"] ?? "").toString()),
       coverId: (m["coverId"] ?? "").toString(),
       year: num("year"),
       genre: (m["genre"] ?? "").toString(),
@@ -422,7 +451,8 @@ class SongInfo {
     this.playCount = 0,
   });
 
-  String get trackText => track > 0 ? (disc > 1 ? "$disc-$track" : "$track") : "";
+  String get trackText =>
+      track > 0 ? (disc > 1 ? "$disc-$track" : "$track") : "";
 
   String get metaText {
     final parts = <String>[
@@ -460,7 +490,7 @@ class SongInfo {
       artist: (m["artist"] ?? "").toString(),
       album: (m["album"] ?? "").toString(),
       duration: num("duration"),
-      coverUrl: (m["coverUrl"] ?? "").toString(),
+      coverUrl: normalizeHttpUrl((m["coverUrl"] ?? "").toString()),
       coverId: (m["coverId"] ?? "").toString(),
       track: num("track"),
       disc: num("disc"),
@@ -499,7 +529,7 @@ class ArtistInfo {
   static ArtistInfo fromJson(Map<String, dynamic> m) => ArtistInfo(
     id: (m["id"] ?? "").toString(),
     name: (m["name"] ?? "").toString(),
-    coverUrl: (m["coverUrl"] ?? "").toString(),
+    coverUrl: normalizeHttpUrl((m["coverUrl"] ?? "").toString()),
     albumCount: int.tryParse((m["albumCount"] ?? 0).toString()) ?? 0,
     sortName: (m["sortName"] ?? "").toString(),
   );

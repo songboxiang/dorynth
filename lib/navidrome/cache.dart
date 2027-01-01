@@ -37,12 +37,12 @@ class NavidromeCache {
     this.maxBytes = defaultMaxBytes,
     this.ttl = defaultTtl,
   }) : directory =
-            directory ??
-            Directory(
-              dorynthAudioCachePathOverride ??
-                  "${Platform.environment["HOME"] ?? ""}"
-                  "/Library/Application Support/Dorynth/AudioCache",
-            );
+           directory ??
+           Directory(
+             dorynthAudioCachePathOverride ??
+                 "${Platform.environment["HOME"] ?? ""}"
+                     "/Library/Application Support/Dorynth/AudioCache",
+           );
 
   /// 512 MB ≈ 17 FLAC tracks at ~30 MB each: a full listening session.
   static const int defaultMaxBytes = 512 * 1024 * 1024;
@@ -66,7 +66,9 @@ class NavidromeCache {
     return directory
         .listSync()
         .whereType<File>()
-        .where((f) => f.path.split(Platform.pathSeparator).last.startsWith("audio_"))
+        .where(
+          (f) => f.path.split(Platform.pathSeparator).last.startsWith("audio_"),
+        )
         .where((f) => !f.path.endsWith(".part"))
         .toList();
   }
@@ -107,28 +109,37 @@ class NavidromeCache {
     await ensure();
     await expire(keepPath: keepPath);
     await trim(keepPath: keepPath);
-    final client = HttpClient();
+    // Bound connect / header / idle stalls: a dead server must not leave a
+    // download task and a half-written `.part` file around forever.
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
     File? partial;
     try {
-      final req = await client.getUrl(Uri.parse(url));
-      final res = await req.close();
+      final req = await client.getUrl(Uri.parse(url)).timeout(
+        const Duration(seconds: 15),
+      );
+      final res = await req.close().timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) {
+        try {
+          await res.drain<void>().timeout(const Duration(seconds: 5));
+        } catch (_) {}
         throw HttpException("stream returned ${res.statusCode}");
       }
       final mime = res.headers.contentType?.mimeType ?? "";
       final ext = mime.contains("flac")
           ? ".flac"
           : mime.contains("mpeg")
-              ? ".mp3"
-              : mime.contains("mp4")
-                  ? ".m4a"
-                  : ".audio";
+          ? ".mp3"
+          : mime.contains("mp4")
+          ? ".m4a"
+          : ".audio";
       final finalPath = pathForKey(key, ext);
       if (File(finalPath).existsSync()) return finalPath;
-      partial = File("$finalPath.part");
+      // Unique temp name: two concurrent prefetches for the same key must not
+      // write into one `.part` file and publish a mixed/corrupt track.
+      partial = File("$finalPath.$pid-${DateTime.now().microsecondsSinceEpoch}.part");
       final sink = partial.openWrite();
-      await res.pipe(sink);
-      await sink.close();
+      await res.timeout(const Duration(seconds: 20)).pipe(sink);
       await partial.rename(finalPath);
       partial = null;
       // Keep the original format: SoLoud decodes FLAC natively, so no ALAC
@@ -174,11 +185,12 @@ class NavidromeCache {
       (sum, f) => sum + (f.existsSync() ? f.statSync().size : 0),
     );
     if (total <= maxBytes) return 0;
-    final sorted = <File>[...files]..sort((a, b) {
-      final sa = a.statSync();
-      final sb = b.statSync();
-      return sa.modified.compareTo(sb.modified);
-    });
+    final sorted = <File>[...files]
+      ..sort((a, b) {
+        final sa = a.statSync();
+        final sb = b.statSync();
+        return sa.modified.compareTo(sb.modified);
+      });
     var removed = 0;
     for (final f in sorted) {
       if (total <= target) break;

@@ -60,37 +60,41 @@ class ScrapedMetadata {
       artistBio: artistBio.isNotEmpty ? artistBio : other.artistBio,
       albumNote: albumNote.isNotEmpty ? albumNote : other.albumNote,
       trackNote: trackNote.isNotEmpty ? trackNote : other.trackNote,
-      artistImageUrl:
-          artistImageUrl.isNotEmpty ? artistImageUrl : other.artistImageUrl,
+      artistImageUrl: artistImageUrl.isNotEmpty
+          ? artistImageUrl
+          : other.artistImageUrl,
       source: sources.join(" · "),
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        "artist": artist,
-        "album": album,
-        "artistBio": artistBio,
-        "albumNote": albumNote,
-        "trackNote": trackNote,
-        "artistImageUrl": artistImageUrl,
-        "source": source,
-      };
+    "artist": artist,
+    "album": album,
+    "artistBio": artistBio,
+    "albumNote": albumNote,
+    "trackNote": trackNote,
+    "artistImageUrl": artistImageUrl,
+    "source": source,
+  };
 
   factory ScrapedMetadata.fromJson(Map<String, dynamic> m) => ScrapedMetadata(
-        artist: (m["artist"] ?? "").toString(),
-        album: (m["album"] ?? "").toString(),
-        artistBio: (m["artistBio"] ?? "").toString(),
-        albumNote: (m["albumNote"] ?? "").toString(),
-        trackNote: (m["trackNote"] ?? "").toString(),
-        artistImageUrl: (m["artistImageUrl"] ?? "").toString(),
-        source: (m["source"] ?? "").toString(),
-      );
+    artist: (m["artist"] ?? "").toString(),
+    album: (m["album"] ?? "").toString(),
+    artistBio: (m["artistBio"] ?? "").toString(),
+    albumNote: (m["albumNote"] ?? "").toString(),
+    trackNote: (m["trackNote"] ?? "").toString(),
+    artistImageUrl: (m["artistImageUrl"] ?? "").toString(),
+    source: (m["source"] ?? "").toString(),
+  );
 }
 
 /// Conservative HTML-to-text conversion; enough for Douban summary blocks.
 String stripScrapedHtml(String raw) {
   var text = raw
-      .replaceAll(RegExp(r"<script[\s\S]*?</script>", caseSensitive: false), " ")
+      .replaceAll(
+        RegExp(r"<script[\s\S]*?</script>", caseSensitive: false),
+        " ",
+      )
       .replaceAll(RegExp(r"<style[\s\S]*?</style>", caseSensitive: false), " ")
       .replaceAll(RegExp(r"<br\s*/?>", caseSensitive: false), "\n")
       .replaceAll(RegExp(r"<[^>]+>"), " ")
@@ -107,7 +111,9 @@ String stripScrapedHtml(String raw) {
 /// Douban music search pages link to subject ids such as /subject/2040621/.
 List<String> parseDoubanSubjectIds(String html) {
   final ids = <String>{};
-  for (final m in RegExp(r"music\.douban\.com/subject/(\d+)").allMatches(html)) {
+  for (final m in RegExp(
+    r"music\.douban\.com/subject/(\d+)",
+  ).allMatches(html)) {
     ids.add(m.group(1)!);
   }
   return ids.toList();
@@ -172,9 +178,8 @@ ScrapedMetadata parseMusicBrainzRecording(Map<String, dynamic> root) {
 /// Wikipedia REST summary supplies a short bio and an avatar thumbnail.
 ScrapedMetadata parseWikipediaSummary(Map<String, dynamic> root) {
   final extract = (root["extract"] ?? "").toString().trim();
-  final thumb = root["thumbnail"]?["source"] ??
-      root["originalimage"]?["source"] ??
-      "";
+  final thumb =
+      root["thumbnail"]?["source"] ?? root["originalimage"]?["source"] ?? "";
   return ScrapedMetadata(
     artistBio: extract,
     artistImageUrl: thumb.toString(),
@@ -190,15 +195,18 @@ Future<String?> _fetchText(String url) async {
     req.headers.set(
       "user-agent",
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Dorynth/2.10 "
-      "(metadata lookup)",
+          "(metadata lookup)",
     );
     req.headers.set("accept-language", "zh-CN,zh;q=0.9,en;q=0.8");
     final resp = await req.close().timeout(const Duration(seconds: 8));
     if (resp.statusCode != 200) {
-      await resp.drain<void>();
+      await resp.drain<void>().timeout(const Duration(seconds: 5));
       return null;
     }
-    return await utf8.decoder.bind(resp).join();
+    return await utf8.decoder
+        .bind(resp)
+        .timeout(const Duration(seconds: 8))
+        .join();
   } catch (_) {
     return null;
   }
@@ -212,7 +220,11 @@ Future<ScrapedMetadata> scrapeMetadata({
   String title = "",
   bool force = false,
 }) async {
-  final query = <String>[title, artist, album].where((s) => s.isNotEmpty).join("|");
+  final query = <String>[
+    title,
+    artist,
+    album,
+  ].where((s) => s.isNotEmpty).join("|");
   if (query.isEmpty) return const ScrapedMetadata();
   final key = "scrape:$query";
   if (!force) {
@@ -230,8 +242,9 @@ Future<ScrapedMetadata> scrapeMetadata({
         ? const <String>[]
         : parseDoubanSubjectIds(searchHtml);
     if (ids.isNotEmpty) {
-      final subjectHtml =
-          await _fetchText("https://music.douban.com/subject/${ids.first}/");
+      final subjectHtml = await _fetchText(
+        "https://music.douban.com/subject/${ids.first}/",
+      );
       if (subjectHtml != null) {
         result = result.merge(parseDoubanSubject(subjectHtml));
       }
@@ -243,7 +256,8 @@ Future<ScrapedMetadata> scrapeMetadata({
       if (artist.isNotEmpty) 'artist:"$artist"',
       if (title.isNotEmpty) 'recording:"$title"',
     ].join(" AND ");
-    final url = "https://musicbrainz.org/ws/2/recording/?query=${Uri.encodeQueryComponent(queryText)}&fmt=json&limit=3";
+    final url =
+        "https://musicbrainz.org/ws/2/recording/?query=${Uri.encodeQueryComponent(queryText)}&fmt=json&limit=3";
     final body = await _fetchText(url);
     if (body != null) {
       try {

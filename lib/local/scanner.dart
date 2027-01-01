@@ -1,6 +1,7 @@
 import "dart:io";
 import "dart:typed_data";
 
+import "package:dorynth/core/atomic_io.dart";
 import "package:dorynth/core/library_db.dart";
 import "package:dorynth/core/models.dart";
 import "package:dorynth/local/roots.dart";
@@ -46,16 +47,16 @@ class LocalScanResult {
   bool get hasChanges => added > 0 || updated > 0 || removed > 0;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        "added": added,
-        "updated": updated,
-        "removed": removed,
-        "skipped": skipped,
-        "errors": errors,
-        "cancelled": cancelled,
-        "songCount": songCount,
-        "albumCount": albumCount,
-        "rootStats": rootStats,
-      };
+    "added": added,
+    "updated": updated,
+    "removed": removed,
+    "skipped": skipped,
+    "errors": errors,
+    "cancelled": cancelled,
+    "songCount": songCount,
+    "albumCount": albumCount,
+    "rootStats": rootStats,
+  };
 }
 
 /// 只读扫描用户登记的本地目录；绝不写入用户音乐目录。
@@ -104,8 +105,7 @@ class LocalScanner {
 
   static const int _maxSideCoverBytes = 8 * 1024 * 1024;
 
-  static Future<void> _defaultYield() =>
-      Future<void>.delayed(Duration.zero);
+  static Future<void> _defaultYield() => Future<void>.delayed(Duration.zero);
 
   static String defaultCoverDir({String? home}) =>
       "${home ?? Platform.environment["HOME"] ?? ""}"
@@ -124,9 +124,7 @@ class LocalScanner {
     }..removeWhere((p) => p.isEmpty);
 
     // Overlapping roots: longer (child) paths win, final path dedup.
-    final enabled = roots
-        .where((r) => r.enabled)
-        .toList()
+    final enabled = roots.where((r) => r.enabled).toList()
       ..sort((a, b) => b.path.length.compareTo(a.path.length));
     final files = <String, String>{}; // path -> rootId
     for (final root in enabled) {
@@ -165,11 +163,9 @@ class LocalScanner {
       final path = entry.key;
       final rootId = entry.value;
       done++;
-      onProgress?.call(LocalScanProgress(
-        done: done,
-        total: ordered.length,
-        currentPath: path,
-      ));
+      onProgress?.call(
+        LocalScanProgress(done: done, total: ordered.length, currentPath: path),
+      );
 
       try {
         final file = File(path);
@@ -188,13 +184,15 @@ class LocalScanner {
           final tag = parseLocalTags(path);
           final song = await _buildSong(path, size, tag);
           songsByPath[path] = song;
-          pendingUpserts.add(LocalFileRecord(
-            path: path,
-            rootId: rootId,
-            mtimeMs: mtimeMs,
-            size: size,
-            scannedMs: now,
-          ));
+          pendingUpserts.add(
+            LocalFileRecord(
+              path: path,
+              rootId: rootId,
+              mtimeMs: mtimeMs,
+              size: size,
+              scannedMs: now,
+            ),
+          );
           if (old == null || cached == null) {
             added++;
           } else {
@@ -295,8 +293,7 @@ class LocalScanner {
     LocalTagInfo tag,
   ) async {
     final artist = tag.artist.isNotEmpty ? tag.artist : "未知艺人";
-    final albumArtist =
-        tag.albumArtist.isNotEmpty ? tag.albumArtist : artist;
+    final albumArtist = tag.albumArtist.isNotEmpty ? tag.albumArtist : artist;
     final album = tag.album.isNotEmpty ? tag.album : "未知专辑";
     final title = tag.title.isNotEmpty ? tag.title : _baseName(path);
     final albumId = localAlbumId(albumArtist, album);
@@ -347,8 +344,9 @@ class LocalScanner {
     final out = File("$coverDir/${localCoverCacheName(path, mime: mime)}");
     try {
       if (!out.existsSync() || out.lengthSync() != bytes.length) {
-        await out.parent.create(recursive: true);
-        await out.writeAsBytes(bytes);
+        // Atomic write: an interrupted scan must not leave a truncated image
+        // that the UI then caches as broken artwork.
+        await writeBytesAtomic(out.path, bytes);
       }
       return "file://${out.path}";
     } catch (_) {
@@ -413,22 +411,24 @@ _Snapshot _aggregate(Map<String, Map<String, dynamic>> songsByPath, int now) {
     }
 
     if (artist.isNotEmpty) {
-      final a = artistAcc.putIfAbsent(artist, () => <String, dynamic>{
-            "id": "local-artist:${_hash(artist)}",
-            "name": artist,
-            "coverUrl": coverUrl,
-            "albumCount": 0,
-          });
+      final a = artistAcc.putIfAbsent(
+        artist,
+        () => <String, dynamic>{
+          "id": "local-artist:${_hash(artist)}",
+          "name": artist,
+          "coverUrl": coverUrl,
+          "albumCount": 0,
+        },
+      );
       if ((a["coverUrl"] as String).isEmpty && coverUrl.isNotEmpty) {
         a["coverUrl"] = coverUrl;
       }
     }
     if (genre.isNotEmpty) {
-      final g = genreAcc.putIfAbsent(genre, () => <String, dynamic>{
-            "name": genre,
-            "albumCount": 0,
-            "songCount": 0,
-          });
+      final g = genreAcc.putIfAbsent(
+        genre,
+        () => <String, dynamic>{"name": genre, "albumCount": 0, "songCount": 0},
+      );
       g["songCount"] = (g["songCount"] as int) + 1;
     }
   }
@@ -455,16 +455,12 @@ _Snapshot _aggregate(Map<String, Map<String, dynamic>> songsByPath, int now) {
   }
 
   return _Snapshot(
-    albums: albumAcc.values
-        .map((m) => AlbumInfo.fromJson(m).toJson())
-        .toList(),
+    albums: albumAcc.values.map((m) => AlbumInfo.fromJson(m).toJson()).toList(),
     songs: songsByPath.values.toList(),
     artists: artistAcc.values
         .map((m) => ArtistInfo.fromJson(m).toJson())
         .toList(),
-    genres: genreAcc.values
-        .map((m) => GenreInfo.fromJson(m).toJson())
-        .toList(),
+    genres: genreAcc.values.map((m) => GenreInfo.fromJson(m).toJson()).toList(),
   );
 }
 

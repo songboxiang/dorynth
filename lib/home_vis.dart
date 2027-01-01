@@ -75,8 +75,8 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
     final text = running
         ? tr("正在{0}…", [fb.label])
         : (ok
-            ? tr("{0}成功", [fb.label])
-            : tr("{0}失败：{1}", [fb.label, fb.detail]));
+              ? tr("{0}成功", [fb.label])
+              : tr("{0}失败：{1}", [fb.label, fb.detail]));
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -85,19 +85,13 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
             SizedBox(
               width: 14,
               height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: color,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2, color: color),
             )
           else
             Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 12, color: color),
-            ),
+            child: Text(text, style: TextStyle(fontSize: 12, color: color)),
           ),
         ],
       ),
@@ -118,6 +112,9 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
     }
     _lmsVis = LmsVisReader(
       shmName: shmName,
+      // The core exports already-attenuated PCM; hand the reader the
+      // current LMS mixer volume (slider is perceptual, raw = slider^2).
+      volume: () => sliderToLms(_status.volume),
       onBars: (bars) {
         if (!mounted) return;
         _spectrumBars.value = bars ?? const <double>[];
@@ -134,28 +131,31 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
   List<Widget> _lmsQualityWidgets(String device) {
     final audio = _audioInfo;
     Widget row(String label, String value) => Row(
-          children: <Widget>[
-            SizedBox(
-              width: 54,
-              child: Text(
-                "$label：",
-                style: const TextStyle(fontSize: 11, color: DorynthColors.text3),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: DorynthColors.text2),
-              ),
-            ),
-          ],
-        );
+      children: <Widget>[
+        SizedBox(
+          width: 54,
+          child: Text(
+            "$label：",
+            style: TextStyle(fontSize: 11, color: DorynthColors.text3),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: DorynthColors.text2),
+          ),
+        ),
+      ],
+    );
     return <Widget>[
       row(tr("输出模式"), lmsOutputModeLabel(_coreParams)),
       row(tr("音质"), audio == null ? "-" : audio.summary),
-      row(tr("无损"), audio == null ? "-" : (audio.lossless ? tr("是") : tr("否 / 未知"))),
+      row(
+        tr("无损"),
+        audio == null ? "-" : (audio.lossless ? tr("是") : tr("否 / 未知")),
+      ),
       row(tr("输出"), device.isEmpty ? "-" : device),
       row(tr("频谱"), _coreParams.visualization ? tr("旁路实时可视化") : tr("关闭")),
       if (_coreParams.visualization) ...<Widget>[
@@ -176,9 +176,7 @@ extension _DorynthHomeVisMethods on _DorynthHomeState {
       dense: true,
       contentPadding: EdgeInsets.zero,
       title: Text(tr("LMS 实时频谱")),
-      subtitle: Text(
-        tr("核心加 -v 旁路导出；在「音质」页或播放器实时频谱入口查看。"),
-      ),
+      subtitle: Text(tr("核心加 -v 旁路导出；在「DSP 与均衡器」页或播放器实时频谱入口查看。")),
       value: _coreParams.visualization,
       onChanged: _coreBusy
           ? null

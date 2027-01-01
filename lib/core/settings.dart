@@ -1,7 +1,10 @@
 import "dart:convert";
 import "dart:io";
 
+import "../ui/theme_spec.dart" show DorynthSkins;
+
 import "../audio/eq.dart";
+import "atomic_io.dart";
 import "l10n.dart";
 import "../local/roots.dart";
 
@@ -159,10 +162,9 @@ const Map<String, String> coreParamHelp = <String, String>{
 };
 
 /// P0：LMS 输出模式的一行摘要，设置页与音质卡片共用。
-String lmsOutputModeLabel(CoreParams params) =>
-    params.allowResample
-        ? tr("允许 macOS 重采样（-a {0}:1）", [params.latencyMs])
-        : tr("独占输出 · 码率直通（-a {0}:0）", [params.latencyMs]);
+String lmsOutputModeLabel(CoreParams params) => params.allowResample
+    ? tr("允许 macOS 重采样（-a {0}:1）", [params.latencyMs])
+    : tr("独占输出 · 码率直通（-a {0}:0）", [params.latencyMs]);
 
 /// P0：能力边界。UI 与诊断报告必须如实告知，不夸大为设备独占。
 String get lmsExclusiveBoundary => tr(
@@ -272,6 +274,7 @@ class OpenSubsonicServer {
 
   final String id;
   final String name;
+
   /// 内网地址（IP:端口），优先使用。
   final String host;
 
@@ -496,6 +499,8 @@ class AppSettings {
     this.activeLmsId = "lms-default",
     this.coreParams = const CoreParams(),
     this.localeCode = "zh",
+    this.onboardingDone = false,
+    this.skinId = DorynthSkins.defaultId,
     this.navOutputDevice = "",
     this.navEngineSampleRate = 44100,
     this.navMatchSourceRate = false,
@@ -512,11 +517,7 @@ class AppSettings {
        servers =
            servers ??
            <OpenSubsonicServer>[
-             const OpenSubsonicServer(
-               id: "default",
-               name: "我的音乐服务器",
-               host: "",
-             ),
+             const OpenSubsonicServer(id: "default", name: "我的音乐服务器", host: ""),
            ],
        lmsServers =
            lmsServers ??
@@ -570,6 +571,14 @@ class AppSettings {
   String activeLmsId;
   CoreParams coreParams;
   String localeCode;
+
+  /// False only for a truly fresh install (no settings.json yet): the
+  /// first-run wizard (language -> library setup) is shown. Stored files
+  /// missing this key are existing installs, so the wizard must NOT appear.
+  bool onboardingDone;
+
+  /// Active UI skin id; resolved through [DorynthSkins.byId] with fallback.
+  String skinId;
 
   /// Navidrome (SoLoud) output device friendly name. Empty = system default.
   String navOutputDevice;
@@ -699,6 +708,9 @@ class AppSettings {
       "activeLmsId": activeLmsId,
       "coreParams": coreParams.toJson(),
       "localeCode": localeCode,
+      "onboardingDone": onboardingDone,
+      "skinId": skinId,
+      "settingsSchemaVersion": settingsSchemaVersion,
       "navOutputDevice": navOutputDevice,
       "navEngineSampleRate": navEngineSampleRate,
       "navMatchSourceRate": navMatchSourceRate,
@@ -810,6 +822,8 @@ class AppSettings {
           ? CoreParams.fromJson(m["coreParams"] as Map<String, dynamic>)
           : const CoreParams(),
       localeCode: (m["localeCode"] ?? "zh").toString(),
+      onboardingDone: m["onboardingDone"] as bool? ?? true,
+      skinId: (m["skinId"] ?? DorynthSkins.defaultId).toString(),
       navOutputDevice: (m["navOutputDevice"] ?? "").toString(),
       navEngineSampleRate:
           int.tryParse((m["navEngineSampleRate"] ?? 44100).toString()) ?? 44100,
@@ -829,6 +843,10 @@ class AppSettings {
 /// settings file. Production never sets this.
 String? dorynthSettingsPathOverride;
 
+/// Bump when field semantics change; fromJson is field-by-field tolerant,
+/// so unknown keys from a newer build are simply ignored.
+const int settingsSchemaVersion = 1;
+
 class SettingsStore {
   SettingsStore({String? path}) : path = path ?? SettingsStore.defaultPath();
 
@@ -846,14 +864,43 @@ class SettingsStore {
       final f = File(path);
       if (!f.existsSync()) return AppSettings();
       final decoded = jsonDecode(f.readAsStringSync());
-      if (decoded is Map<String, dynamic>) return AppSettings.fromJson(decoded);
-    } catch (_) {}
+      if (decoded is Map<String, dynamic>) {
+        return AppSettings.fromJson(_migrate(decoded));
+      }
+    } catch (_) {
+      // A corrupt settings file must never take the app down. Quarantine the
+      // original so the user can recover it, then start from defaults.
+      _quarantineCorrupt();
+    }
     return AppSettings();
   }
 
-  Future<void> save(AppSettings settings) async {
-    final f = File(path);
-    await f.parent.create(recursive: true);
-    await f.writeAsString("${jsonEncode(settings.toJson())}\n");
+  /// Forward-compat migration hook. v1 needs no rewrite; rewrite this when a
+  /// future version must transform or rename stored fields.
+  Map<String, dynamic> _migrate(Map<String, dynamic> m) => m;
+
+  void _quarantineCorrupt() {
+    try {
+      final f = File(path);
+      if (f.existsSync()) {
+        final stamp = DateTime.now().millisecondsSinceEpoch;
+        f.renameSync("$path.corrupt-$stamp");
+      }
+    } catch (_) {
+      // Nothing else to try; defaults still apply.
+    }
+  }
+
+  /// Serializes writes so rapid successive saves (slider drags, toggle taps)
+  /// can never interleave through the same temp file; the last call wins.
+  Future<void> _saveChain = Future<void>.value();
+
+  Future<void> save(AppSettings settings) {
+    // Snapshot synchronously: later mutations of [settings] must not leak
+    // into a payload that is already queued for writing.
+    final payload = "${jsonEncode(settings.toJson())}\n";
+    final next = _saveChain.then((_) => writeStringAtomic(path, payload));
+    _saveChain = next.catchError((Object _) {});
+    return next;
   }
 }

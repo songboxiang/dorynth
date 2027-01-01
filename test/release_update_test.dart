@@ -21,7 +21,8 @@ void main() {
     });
 
     test("falls back to the entry id when no tag link exists", () {
-      const atom = '''<feed><entry><id>tag:github.com,2008:Repository/1/v3.2.1</id><title>v3.2.1</title></entry></feed>''';
+      const atom =
+          '''<feed><entry><id>tag:github.com,2008:Repository/1/v3.2.1</id><title>v3.2.1</title></entry></feed>''';
       expect(parseReleaseTag(atom), "v3.2.1");
     });
 
@@ -46,9 +47,12 @@ void main() {
   </entry>
 </feed>""";
 
-    test("reads version from a release name that does not start with a digit", () {
-      expect(parseReleaseVersion(realFeed), "2.15.6");
-    });
+    test(
+      "reads version from a release name that does not start with a digit",
+      () {
+        expect(parseReleaseVersion(realFeed), "2.15.6");
+      },
+    );
 
     test("reads tag from newest entry even when title is a release name", () {
       expect(parseReleaseTag(realFeed), "v2.15.6");
@@ -96,7 +100,9 @@ void main() {
     });
 
     test("normal GUI startup initializes upgrade page (versions not stuck at -)", () {
-      final main = File("lib/main.dart").readAsStringSync();
+      final main =
+          File("lib/main.dart").readAsStringSync() +
+          File("lib/home_settings.dart").readAsStringSync();
       final up = File("lib/home_upgrade.dart").readAsStringSync();
       // main.dart arms the init; the part file runs it on interactive launches,
       // not only the headless autoUpdate path, so version rows don't stay "-".
@@ -116,7 +122,8 @@ void main() {
 
     test("upgrade actions surface visible feedback", () {
       final up = File("lib/home_upgrade.dart").readAsStringSync();
-      final main = File("lib/main.dart").readAsStringSync();
+      final main = File("lib/main.dart").readAsStringSync() +
+          File("lib/home_settings.dart").readAsStringSync();
       expect(up, contains("_actionStart(tr(\"下载并校验主体\"))"));
       expect(up, contains("_actionDone(tr(\"下载并校验核心\"))"));
       expect(up, contains("_actionFail(tr(\"安装替换主体\")"));

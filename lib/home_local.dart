@@ -113,7 +113,11 @@ extension _DorynthHomeLocalMethods on _DorynthHomeState {
       final fft = packet.fftData;
       if (fft == null) return;
       _spectrumBars.value = _navBarsSmoother.apply(
-        spectrumBarsFromFft(fft, 32),
+        spectrumBarsFromFft(
+          fft,
+          32,
+          sampleRate: _audio?.engineSampleRate ?? 0,
+        ),
       );
     });
     if (!mounted) return;
@@ -181,7 +185,7 @@ extension _DorynthHomeLocalMethods on _DorynthHomeState {
           : "";
       _lyricRawText = localLyric?["raw"] ?? "";
       _lyricCacheKey = lyricCacheKey(song.title, song.artist, song.album);
-      _trackInfo = const <String, String>{};
+      _trackInfo = <String, String>{};
     });
   }
 
@@ -414,7 +418,7 @@ extension _DorynthHomeLocalMethods on _DorynthHomeState {
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(fontSize: 12, color: DorynthColors.text),
+          style: TextStyle(fontSize: 12, color: DorynthColors.text),
           decoration: InputDecoration(
             labelText: tr("目录路径"),
             hintText: "/Users/music/Music",
@@ -669,7 +673,7 @@ extension _DorynthHomeLocalMethods on _DorynthHomeState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.folder_open_outlined,
                 size: 42,
                 color: DorynthColors.text3,
@@ -789,11 +793,7 @@ extension _DorynthHomeLocalMethods on _DorynthHomeState {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(
-                Icons.playlist_play,
-                size: 44,
-                color: DorynthColors.text3,
-              ),
+              Icon(Icons.playlist_play, size: 44, color: DorynthColors.text3),
               const SizedBox(height: 12),
               Text(
                 tr("本地曲库暂不支持服务端歌单"),

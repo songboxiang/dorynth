@@ -6,21 +6,12 @@
 // imported by a path under `lib/`, so the public repository stays clean.
 
 /// Identity of an optional, commercially licensed capability.
-enum ProFeature {
-  advancedDsp,
-  cloudSync,
-  premiumTheme,
-  remoteControl,
-}
+enum ProFeature { advancedDsp, cloudSync, premiumTheme, remoteControl }
 
 /// Result of a license check. Kept intentionally minimal so the core never
 /// needs to know how a license is stored, signed or validated.
 class LicenseStatus {
-  const LicenseStatus({
-    required this.active,
-    this.plan = "",
-    this.detail = "",
-  });
+  const LicenseStatus({required this.active, this.plan = "", this.detail = ""});
 
   final bool active;
   final String plan;
@@ -44,10 +35,7 @@ abstract class DspProcessor {
 
 /// A single registered Pro capability.
 class ProFeatureBinding {
-  const ProFeatureBinding({
-    required this.feature,
-    this.dsp,
-  });
+  const ProFeatureBinding({required this.feature, this.dsp});
 
   final ProFeature feature;
   final DspProcessor? dsp;
@@ -65,7 +53,11 @@ class ProRegistry {
 
   static LicenseStatus get licenseStatus =>
       _license?.status() ??
-      const LicenseStatus(active: false, plan: "community", detail: "未安装 Pro 模块");
+      const LicenseStatus(
+        active: false,
+        plan: "community",
+        detail: "未安装 Pro 模块",
+      );
 
   static bool isAvailable(ProFeature feature) {
     final license = _license;

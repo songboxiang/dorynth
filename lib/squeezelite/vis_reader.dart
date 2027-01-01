@@ -1,5 +1,6 @@
 import "dart:async";
 import "dart:ffi";
+import "dart:math" as math;
 import "dart:typed_data";
 
 import "package:ffi/ffi.dart";
@@ -22,6 +23,7 @@ class LmsVisReader {
     // so the two libraries animate at the same speed.
     this.interval = const Duration(milliseconds: 12),
     this.onBars,
+    this.volume,
   }) : _smoother = SpectrumSmoother(barCount);
 
   final String shmName;
@@ -29,6 +31,13 @@ class LmsVisReader {
   final int barCount;
   final Duration interval;
   final void Function(List<double>? bars)? onBars;
+
+  /// Current LMS mixer volume (perceptual 0..100). squeezelite-R2's
+  /// PortAudio output applies the mixer gain in place before `_vis_export`
+  /// copies the output buffer, so the shm ring holds post-volume audio.
+  /// Without compensating it the LMS bars collapse at normal listening
+  /// volumes while the SoLoud path keeps drawing them.
+  final int Function()? volume;
 
   Timer? _timer;
   int _fd = -1;
@@ -49,7 +58,29 @@ class LmsVisReader {
   static const int _updatedOffset = 216;
   static const int _bufferOffset = 224;
   static const int _bufferSamples = 16384;
-  static const int _fftFrames = 2048;
+  static const int _rateOffset = 212;
+
+  // Analysis state. SoLoud only analyzes once a full window of new frames has
+  // arrived (hop == window, ~45 ms), so the bars refresh at the same cadence
+  // and the shared SpectrumSmoother has the same time constant on both paths.
+  int _windowFrames = 0;
+  int _lastFrame = -1;
+
+  static const int _defaultRate = 44100;
+
+  /// LMS `Squeezebox2::getVolume`: -50 dB across 100 steps
+  /// (slope 50 / 101 dB per unit, 0 dB at 100).
+  static const double lmsVolumeDbPerStep = 50.0 / 101.0;
+
+  /// Linear gain that undoes the LMS mixer attenuation baked into the
+  /// exported PCM. 1.0 at full volume, 0 when muted.
+  static double lmsVolumeGain(int rawVolume) {
+    if (rawVolume <= 0) return 0;
+    final v = rawVolume > 100 ? 100 : rawVolume;
+    return math
+        .pow(10.0, (100 - v) * lmsVolumeDbPerStep / 20.0)
+        .toDouble();
+  }
 
   void start() {
     if (_timer != null) return;
@@ -61,6 +92,8 @@ class LmsVisReader {
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _lastFrame = -1;
+    _windowFrames = 0;
     _close();
     onBars?.call(null);
   }
@@ -105,6 +138,7 @@ class LmsVisReader {
       _Native.closeFd(_fd);
       _fd = -1;
     }
+    _lastFrame = -1;
   }
 
   void _tick() {
@@ -132,8 +166,44 @@ class LmsVisReader {
         return;
       }
 
+      // The core writes the output sample rate into the shared header. Using
+      // it keeps the frequency axis (and the window length) identical to the
+      // SoLoud analyzer even when squeezelite resamples to 96/192 kHz.
+      final rateRaw = _at<Uint32>(base, _rateOffset).value;
+      final rate = rateRaw >= 8000 && rateRaw <= 384000
+          ? rateRaw.toInt()
+          : _defaultRate;
       final available = bufSize ~/ 2;
-      final frames = available < _fftFrames ? available : _fftFrames;
+      var frames = fftWindowSizeForSampleRate(rate);
+      if (frames > available) frames = available;
+      if (frames < 256) {
+        onBars?.call(null);
+        return;
+      }
+      if (frames != _windowFrames) {
+        _windowFrames = frames;
+        _lastFrame = -1;
+      }
+      // Hop by a whole window, matching SoLoud's analyzer: wait until at
+      // least `frames` new frames have been written since the last analysis.
+      final framesNow = index ~/ 2;
+      if (_lastFrame >= 0 &&
+          framesNow >= _lastFrame &&
+          framesNow - _lastFrame < frames) {
+        return;
+      }
+      if (_lastFrame >= 0 && framesNow < _lastFrame) {
+        // Writer restarted (index reset). Analyze the latest window now.
+        _lastFrame = -1;
+      }
+      // Undo the LMS volume attenuation baked into the exported PCM so the
+      // bars stay comparable to the SoLoud path at every volume setting.
+      final volumeGain = lmsVolumeGain(volume?.call() ?? 100);
+      if (volumeGain <= 0) {
+        _lastFrame = framesNow;
+        onBars?.call(List<double>.filled(barCount, 0));
+        return;
+      }
       final mono = Float32List(frames);
       // CRITICAL: use the non-blocking read lock. A blocking rdlock here runs
       // on the UI isolate every 12ms; if squeezelite dies while holding the
@@ -157,18 +227,23 @@ class LmsVisReader {
           final l = _at<Int16>(base, _bufferOffset + li * 2).value;
           final r = _at<Int16>(base, _bufferOffset + ri * 2).value;
           // Both samples are int16; average and scale to -1..1 before FFT.
-          mono[j] = (l + r) / 65536.0;
+          mono[j] = (l + r) / 65536.0 * volumeGain;
         }
       } finally {
         _Native.unlock(_addr);
       }
+      _lastFrame = framesNow;
 
+      // lmsSpectrum returns 2*|X|/N; halve it onto SoLoud's |X|/N scale and
+      // map both through the same dB window and the same Hz-based bar layout.
       final fft = lmsSpectrum(mono);
-      // Broadband music has tiny linear FFT magnitudes; a dB mapping makes
-      // quiet passages visible without a fixed gain that clips transients.
-      onBars?.call(
-        _smoother.apply(shapeDisplayBars(fftToDisplayBars(fft, barCount))),
+      final normalized = fftMagnitudesToNormalized(fft, gain: 0.5);
+      final bars = fftToFrequencyBars(
+        normalized,
+        barCount,
+        sampleRate: rate,
       );
+      onBars?.call(_smoother.apply(shapeDisplayBars(bars)));
     } catch (_) {
       // Visualization is strictly best-effort; never surface a core failure.
       onBars?.call(null);

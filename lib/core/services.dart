@@ -10,7 +10,8 @@ import "../navidrome/subsonic.dart";
 ///
 /// Keeping these functions here avoids two drifting implementations of the
 /// LMS/Navidrome quirks we already diagnosed (_version, count:0, f=json, ...).
-final HttpClient httpClient = HttpClient();
+final HttpClient httpClient = HttpClient()
+  ..connectionTimeout = const Duration(seconds: 10);
 
 void closeHttpClient() => httpClient.close();
 
@@ -28,17 +29,27 @@ Map<String, String> readCreds(String path) {
   if (path.trim().isEmpty) return <String, String>{};
   final f = File(path);
   if (!f.existsSync()) return <String, String>{};
-  final raw = f.readAsStringSync();
-  if (raw.trimLeft().startsWith("{")) {
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    return decoded.map((k, v) => MapEntry<String, String>(k, v.toString()));
+  try {
+    final raw = f.readAsStringSync();
+    if (raw.trimLeft().startsWith("{")) {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map(
+          (k, v) => MapEntry<String, String>(k.toString(), v.toString()),
+        );
+      }
+      return <String, String>{};
+    }
+    final out = <String, String>{};
+    for (final line in raw.split(RegExp(r"\r?\n"))) {
+      final i = line.indexOf("=");
+      if (i > 0) out[line.substring(0, i).trim()] = line.substring(i + 1).trim();
+    }
+    return out;
+  } catch (_) {
+    // A corrupt or unreadable credential file must not take the app down.
+    return <String, String>{};
   }
-  final out = <String, String>{};
-  for (final line in f.readAsLinesSync()) {
-    final i = line.indexOf("=");
-    if (i > 0) out[line.substring(0, i).trim()] = line.substring(i + 1).trim();
-  }
-  return out;
 }
 
 Future<String> getText(
@@ -47,19 +58,43 @@ Future<String> getText(
 }) async {
   final req = await httpClient.getUrl(Uri.parse(url)).timeout(timeout);
   final resp = await req.close().timeout(timeout);
-  final body = await utf8.decoder.bind(resp).join();
-  if (resp.statusCode != 200) throw Exception("HTTP ${resp.statusCode}");
-  return body;
+  if (resp.statusCode != 200) {
+    try {
+      await resp.drain<void>().timeout(timeout);
+    } catch (_) {}
+    throw Exception("HTTP ${resp.statusCode}");
+  }
+  // Idle timeout on the body too: a server that sends headers and then stalls
+  // must not leave the caller waiting forever.
+  return await utf8.decoder.bind(resp).timeout(timeout).join();
 }
 
 class LmsTarget {
   LmsTarget({
-    required this.host,
+    required String host,
     required this.port,
     required this.slimPort,
     required this.user,
     required this.pass,
-  });
+  }) : host = _sanitizeLmsHost(host);
+
+  /// Users (and migrated settings) may paste a host with a scheme or a
+  /// trailing slash ("http://ip", "ip/"). Blind-prefixing it later produced
+  /// "http://http://ip:9000" and squeezed every LMS request. Sanitize once at
+  /// construction so baseUrl, Socket.connect and the squeezelite "-s host"
+  /// argument all see a bare "ip[:port-free]" host.
+  static String _sanitizeLmsHost(String raw) {
+    var v = raw.trim();
+    if (v.startsWith("http://")) v = v.substring("http://".length);
+    if (v.startsWith("https://")) v = v.substring("https://".length);
+    while (v.endsWith("/")) {
+      v = v.substring(0, v.length - 1);
+    }
+    // A pasted full URL may carry an explicit port; keep only the host part.
+    final slash = v.indexOf("/");
+    if (slash >= 0) v = v.substring(0, slash);
+    return v;
+  }
 
   final String host;
   final int port;
@@ -136,7 +171,10 @@ Future<Map<String, dynamic>?> lmsRpc(
     req.contentLength = utf8.encode(payload).length;
     req.write(payload);
     final resp = await req.close().timeout(const Duration(seconds: 8));
-    final body = await utf8.decoder.bind(resp).join();
+    final body = await utf8.decoder
+        .bind(resp)
+        .timeout(const Duration(seconds: 8))
+        .join();
     if (resp.statusCode == 401) {
       if (!quiet) onError?.call("HTTP 401: 需要用户名/密码");
       return null;
@@ -348,21 +386,20 @@ Future<bool> lmsSyncRemove(
   return root != null;
 }
 
-
 class NavidromeTarget {
   NavidromeTarget({required this.host, required this.auth});
 
   final String host;
   final SubsonicAuth auth;
 
+  /// Scheme-aware server origin: "http://ip:port" or the origin of a full
+  /// "https://domain" URL. Never prefix a full URL with "http://" blindly —
+  /// that produced "http://https://..." cover URLs in the library mirror.
+  String get origin => subsonicOriginOf(host);
+
   /// Host may be "ip:port" (http) or a full "https://domain" URL.
-  String get baseUrl {
-    final value = host.trim();
-    if (value.startsWith("http://") || value.startsWith("https://")) {
-      return "${Uri.parse(value).origin}/rest";
-    }
-    return "http://$value/rest";
-  }
+  String get baseUrl => "$origin/rest";
+
   Map<String, String> query([
     Map<String, String> extra = const <String, String>{},
   ]) => auth.query(extra);
@@ -431,11 +468,7 @@ Future<List<AlbumInfo>> fetchNavidromeAlbums(
       }),
     ).query;
     final raw = await getText("${target.baseUrl}/getAlbumList2?$q");
-    return parseAlbumList(
-      parseJson(raw),
-      "http://${target.host}",
-      auth: target.auth,
-    );
+    return parseAlbumList(parseJson(raw), target.origin, auth: target.auth);
   } catch (e) {
     onError?.call("失败 ${e.toString().split('\n').first}");
     return const <AlbumInfo>[];
@@ -450,11 +483,7 @@ Future<List<SongInfo>> fetchNavidromeAlbum(
   try {
     final q = Uri(queryParameters: target.query({"id": id})).query;
     final raw = await getText("${target.baseUrl}/getAlbum?$q");
-    return parseAlbum(
-      parseJson(raw),
-      base: "http://${target.host}",
-      auth: target.auth,
-    );
+    return parseAlbum(parseJson(raw), base: target.origin, auth: target.auth);
   } catch (e) {
     onError?.call("失败 ${e.toString().split('\n').first}");
     return const <SongInfo>[];
@@ -470,7 +499,7 @@ Future<List<ArtistInfo>> fetchNavidromeArtists(
     final q = Uri(queryParameters: target.query()).query;
     return parseArtists(
       parseJson(await getText("${target.baseUrl}/getArtists?$q")),
-      "http://${target.host}",
+      target.origin,
       auth: target.auth,
     );
   } catch (e) {
@@ -504,14 +533,16 @@ Future<List<AlbumInfo>> fetchNavidromeAlbumsByGenre(
 }) async {
   if (genre.isEmpty) return const <AlbumInfo>[];
   try {
-    final q = Uri(queryParameters: target.query({
-      "type": "byGenre",
-      "genre": genre,
-      "size": size.toString(),
-    })).query;
+    final q = Uri(
+      queryParameters: target.query({
+        "type": "byGenre",
+        "genre": genre,
+        "size": size.toString(),
+      }),
+    ).query;
     return parseAlbumList(
       parseJson(await getText("${target.baseUrl}/getAlbumList2?$q")),
-      "http://${target.host}",
+      target.origin,
       auth: target.auth,
     );
   } catch (e) {
@@ -529,15 +560,17 @@ Future<List<AlbumInfo>> fetchNavidromeAlbumsByYear(
 }) async {
   if (year <= 0) return const <AlbumInfo>[];
   try {
-    final q = Uri(queryParameters: target.query({
-      "type": "byYear",
-      "fromYear": "$year",
-      "toYear": "$year",
-      "size": size.toString(),
-    })).query;
+    final q = Uri(
+      queryParameters: target.query({
+        "type": "byYear",
+        "fromYear": "$year",
+        "toYear": "$year",
+        "size": size.toString(),
+      }),
+    ).query;
     return parseAlbumList(
       parseJson(await getText("${target.baseUrl}/getAlbumList2?$q")),
-      "http://${target.host}",
+      target.origin,
       auth: target.auth,
     );
   } catch (e) {
@@ -565,7 +598,7 @@ Future<NavidromeSearchResult> searchNavidrome(
     ).query;
     final raw = await getText("${target.baseUrl}/search3?$q");
     final decoded = parseJson(raw);
-    final base = "http://${target.host}";
+    final base = target.origin;
     return NavidromeSearchResult(
       albums: parseSearch3Albums(decoded, base, auth: target.auth),
       songs: parseSearch3Songs(decoded, base, auth: target.auth),
@@ -667,10 +700,15 @@ Future<Map<String, String>> fetchLmsTrackInfo(
   void Function(String)? onError,
 }) async {
   if (trackId.isEmpty) return const <String, String>{};
-  final root = await lmsRpc(target, [
-    "",
-    ["songinfo", 0, 100, "track_id:$trackId", "tags:algyAtidOu"],
-  ], quiet: true, onError: onError);
+  final root = await lmsRpc(
+    target,
+    [
+      "",
+      ["songinfo", 0, 100, "track_id:$trackId", "tags:algyAtidOu"],
+    ],
+    quiet: true,
+    onError: onError,
+  );
   if (root == null) return const <String, String>{};
   final loop = lmsResult(root)["songinfo_loop"];
   if (loop is! List) return const <String, String>{};
@@ -719,10 +757,15 @@ Future<List<LyricLine>> fetchLmsLyrics(
   void Function(String)? onError,
 }) async {
   if (trackId.isEmpty) return const <LyricLine>[];
-  final root = await lmsRpc(target, [
-    "",
-    ["songinfo", 0, 100, "track_id:$trackId", "tags:L"],
-  ], quiet: true, onError: onError);
+  final root = await lmsRpc(
+    target,
+    [
+      "",
+      ["songinfo", 0, 100, "track_id:$trackId", "tags:L"],
+    ],
+    quiet: true,
+    onError: onError,
+  );
   if (root == null) return const <LyricLine>[];
   final loop = lmsResult(root)["songinfo_loop"];
   if (loop is! List) return const <LyricLine>[];
@@ -745,9 +788,7 @@ Future<String> fetchOrCreateNavidromePlaylist(
 }) async {
   try {
     final q = Uri(queryParameters: target.query()).query;
-    final root = parseJson(
-      await getText("${target.baseUrl}/getPlaylists?$q"),
-    );
+    final root = parseJson(await getText("${target.baseUrl}/getPlaylists?$q"));
     final resp = root["subsonic-response"];
     if (resp is Map) {
       final lists = resp["playlists"];
@@ -825,7 +866,7 @@ Future<List<PlaylistEntry>> fetchNavidromePlaylistTracks(
     final raw = await getText("${target.baseUrl}/getPlaylist?$q");
     return parsePlaylistTracks(
       parseJson(raw),
-      base: "http://${target.host}",
+      base: target.origin,
       auth: target.auth,
     );
   } catch (e) {
@@ -841,7 +882,9 @@ Future<String> createNavidromePlaylist(
 }) async {
   try {
     final q = Uri(queryParameters: target.query({"name": name})).query;
-    final root = parseJson(await getText("${target.baseUrl}/createPlaylist?$q"));
+    final root = parseJson(
+      await getText("${target.baseUrl}/createPlaylist?$q"),
+    );
     final pl = root["subsonic-response"]?["playlist"];
     return pl is Map ? (pl["id"] ?? "").toString() : "";
   } catch (e) {
@@ -863,7 +906,9 @@ Future<bool> renameNavidromePlaylist(
         "name": newName,
       }),
     ).query;
-    final root = parseJson(await getText("${target.baseUrl}/updatePlaylist?$q"));
+    final root = parseJson(
+      await getText("${target.baseUrl}/updatePlaylist?$q"),
+    );
     return (root["subsonic-response"]?["status"] ?? "").toString() == "ok";
   } catch (e) {
     onError?.call("重命名歌单 ${e.toString().split('\n').first}");
@@ -878,7 +923,9 @@ Future<bool> deleteNavidromePlaylist(
 }) async {
   try {
     final q = Uri(queryParameters: target.query({"id": playlistId})).query;
-    final root = parseJson(await getText("${target.baseUrl}/deletePlaylist?$q"));
+    final root = parseJson(
+      await getText("${target.baseUrl}/deletePlaylist?$q"),
+    );
     return (root["subsonic-response"]?["status"] ?? "").toString() == "ok";
   } catch (e) {
     onError?.call("删除歌单 ${e.toString().split('\n').first}");
@@ -899,7 +946,9 @@ Future<bool> removeNavidromePlaylistTrack(
         "songIndexToRemove": index.toString(),
       }),
     ).query;
-    final root = parseJson(await getText("${target.baseUrl}/updatePlaylist?$q"));
+    final root = parseJson(
+      await getText("${target.baseUrl}/updatePlaylist?$q"),
+    );
     return (root["subsonic-response"]?["status"] ?? "").toString() == "ok";
   } catch (e) {
     onError?.call("移出歌单 ${e.toString().split('\n').first}");

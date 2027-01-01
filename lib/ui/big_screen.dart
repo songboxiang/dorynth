@@ -62,6 +62,7 @@ class BigScreenScaffold extends StatefulWidget {
   final Widget modeBar;
   final List<BigScreenToggle> toggles;
   final List<BigScreenPanel> panels;
+
   /// Focus mode lives in the host state so global shortcuts (Esc) can exit it.
   final ValueNotifier<bool> focusMode;
   final ValueChanged<bool> onFocusModeChanged;
@@ -214,49 +215,49 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
       onPointerUp: (_) => _wakeChrome(),
       onPointerSignal: (_) => _wakeChrome(),
       child: ValueListenableBuilder<bool>(
-      valueListenable: widget.focusMode,
-      builder: (context, focus, _) {
-        return Stack(
-          children: <Widget>[
-            DorynthBackdrop(cover: widget.cover),
-            if (focus)
-              _focusAtmosphere()
-            else
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.18),
-                    radius: 0.95,
-                    colors: <Color>[Color(0x000F0E0C), Color(0xB00F0E0C)],
+        valueListenable: widget.focusMode,
+        builder: (context, focus, _) {
+          return Stack(
+            children: <Widget>[
+              DorynthBackdrop(cover: widget.cover),
+              if (focus)
+                _focusAtmosphere()
+              else
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(0, -0.18),
+                      radius: 0.95,
+                      colors: <Color>[Color(0x000F0E0C), Color(0xB00F0E0C)],
+                    ),
                   ),
                 ),
+              SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final width = box.maxWidth;
+                    final height = box.maxHeight;
+                    if (focus) return _focusStage(width, height);
+                    final wide = width >= 980 && height >= 560;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        _autoChrome(_topBar()),
+                        Expanded(
+                          child: wide
+                              ? _wideStage(width, height)
+                              : _compactStage(width, height),
+                        ),
+                        _autoChrome(_dock(full: width >= 1180)),
+                      ],
+                    );
+                  },
+                ),
               ),
-            SafeArea(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final width = box.maxWidth;
-                  final height = box.maxHeight;
-                  if (focus) return _focusStage(width, height);
-                  final wide = width >= 980 && height >= 560;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _autoChrome(_topBar()),
-                      Expanded(
-                        child: wide
-                            ? _wideStage(width, height)
-                            : _compactStage(width, height),
-                      ),
-                      _autoChrome(_dock(full: width >= 1180)),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -412,7 +413,8 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
     final textLeft = left + side + 88.0;
     final title = widget.title.isEmpty ? tr("未播放") : widget.title;
     final active = widget.activeLyricIndex;
-    final hasLyric = widget.lyricsVisible &&
+    final hasLyric =
+        widget.lyricsVisible &&
         widget.lyrics.isNotEmpty &&
         active >= 0 &&
         active < widget.lyrics.length;
@@ -428,89 +430,89 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
           child: IgnorePointer(
             ignoring: true,
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text(
-                "FOCUS SESSION",
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 4,
-                  color: DorynthColors.primary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 64,
-                  fontWeight: FontWeight.w800,
-                  height: 0.98,
-                  letterSpacing: -2.4,
-                  color: Colors.white,
-                  shadows: const <Shadow>[
-                    Shadow(
-                      color: Color(0xBB000000),
-                      blurRadius: 24,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                <String>[
-                  widget.artist,
-                  widget.album,
-                ].where((value) => value.trim().isNotEmpty).join("  ·  "),
-                style: const TextStyle(
-                  fontSize: 16,
-                  letterSpacing: 1,
-                  height: 1.4,
-                  color: DorynthColors.text2,
-                ),
-              ),
-              const SizedBox(height: 32),
-              if (hasLyric)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Container(
-                      width: 2,
-                      height: 58,
-                      color: DorynthColors.primary,
-                    ),
-                    const SizedBox(width: 16),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 620),
-                      child: Text(
-                        widget.lyrics[active].text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          height: 1.5,
-                          letterSpacing: 0.4,
-                          color: DorynthColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else if (widget.quality.isNotEmpty)
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                 Text(
-                  widget.quality,
-                  style: const TextStyle(
+                  "FOCUS SESSION",
+                  style: TextStyle(
                     fontSize: 11,
-                    letterSpacing: 1.8,
-                    color: DorynthColors.gold,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 4,
+                    color: DorynthColors.primary,
                   ),
                 ),
-            ],
-          ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 64,
+                    fontWeight: FontWeight.w800,
+                    height: 0.98,
+                    letterSpacing: -2.4,
+                    color: Colors.white,
+                    shadows: const <Shadow>[
+                      Shadow(
+                        color: Color(0xBB000000),
+                        blurRadius: 24,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  <String>[
+                    widget.artist,
+                    widget.album,
+                  ].where((value) => value.trim().isNotEmpty).join("  ·  "),
+                  style: TextStyle(
+                    fontSize: 16,
+                    letterSpacing: 1,
+                    height: 1.4,
+                    color: DorynthColors.text2,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                if (hasLyric)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Container(
+                        width: 2,
+                        height: 58,
+                        color: DorynthColors.primary,
+                      ),
+                      const SizedBox(width: 16),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 620),
+                        child: Text(
+                          widget.lyrics[active].text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 22,
+                            height: 1.5,
+                            letterSpacing: 0.4,
+                            color: DorynthColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (widget.quality.isNotEmpty)
+                  Text(
+                    widget.quality,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.8,
+                      color: DorynthColors.gold,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         Positioned(
@@ -523,7 +525,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
               else
                 const SizedBox(width: 20),
               const SizedBox(width: 12),
-              const Text(
+              Text(
                 "NOW FOCUSING",
                 style: TextStyle(
                   fontSize: 11,
@@ -544,7 +546,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
               quarterTurns: 1,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: const <Widget>[
+                children: <Widget>[
                   Text(
                     "DORYNTH  /  FOCUS SESSION",
                     style: TextStyle(
@@ -582,20 +584,14 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 children: <Widget>[
                   Text(
                     widget.positionText,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: DorynthColors.text2,
-                    ),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                   ),
                   const SizedBox(width: 12),
                   Expanded(child: widget.progress),
                   const SizedBox(width: 12),
                   Text(
                     widget.durationText,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: DorynthColors.text2,
-                    ),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                   ),
                   SizedBox(width: 24),
                   widget.immersiveTransport ?? widget.compactTransport,
@@ -623,7 +619,8 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
   Widget _focusCompact(double width, double height) {
     final side = (width * 0.58).clamp(180.0, 300.0);
     final active = widget.activeLyricIndex;
-    final hasLyric = widget.lyricsVisible &&
+    final hasLyric =
+        widget.lyricsVisible &&
         widget.lyrics.isNotEmpty &&
         active >= 0 &&
         active < widget.lyrics.length;
@@ -637,7 +634,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
           right: 20,
           child: Row(
             children: <Widget>[
-              const Text(
+              Text(
                 "FOCUS SESSION",
                 style: TextStyle(
                   fontSize: 11,
@@ -680,7 +677,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     widget.album,
                   ].where((value) => value.trim().isNotEmpty).join("  ·  "),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     letterSpacing: 0.6,
                     color: DorynthColors.text2,
@@ -693,7 +690,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       height: 1.5,
                       color: DorynthColors.primary,
@@ -714,7 +711,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 children: <Widget>[
                   Text(
                     widget.positionText,
-                    style: const TextStyle(fontSize: 11, color: DorynthColors.text2),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                   ),
                   SizedBox(width: 10),
                   Expanded(child: widget.progress),
@@ -754,7 +751,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
           else
             const SizedBox(width: 20),
           const SizedBox(width: 10),
-          const Text(
+          Text(
             "DORYNTH",
             style: TextStyle(
               fontSize: 14,
@@ -823,9 +820,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
   }
 
   Widget _wideStage(double width, double height) {
-    final side = (width * 0.30 < height * 0.48
-            ? width * 0.30
-            : height * 0.48)
+    final side = (width * 0.30 < height * 0.48 ? width * 0.30 : height * 0.48)
         .clamp(250.0, 520.0);
     final rightWidth = (width * 0.31).clamp(340.0, 540.0);
     return Padding(
@@ -835,9 +830,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
         children: <Widget>[
           Expanded(
             child: Center(
-              child: SingleChildScrollView(
-                child: _hero(side, compact: false),
-              ),
+              child: SingleChildScrollView(child: _hero(side, compact: false)),
             ),
           ),
           const SizedBox(width: 28),
@@ -860,9 +853,8 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
   }
 
   Widget _compactStage(double width, double height) {
-    final side =
-        (width * 0.24 < height * 0.28 ? width * 0.24 : height * 0.28)
-            .clamp(130.0, 260.0);
+    final side = (width * 0.24 < height * 0.28 ? width * 0.24 : height * 0.28)
+        .clamp(130.0, 260.0);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -870,7 +862,10 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
         children: <Widget>[
           _hero(side, compact: true),
           const SizedBox(height: 16),
-          SizedBox(height: (height * 0.3).clamp(150.0, 260.0), child: _lyrics()),
+          SizedBox(
+            height: (height * 0.3).clamp(150.0, 260.0),
+            child: _lyrics(),
+          ),
           if (widget.panels.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
             _autoChrome(SizedBox(height: 150, child: _panels())),
@@ -976,8 +971,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
         if (widget.quality.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0x1AE3A45A),
               borderRadius: BorderRadius.circular(20),
@@ -985,7 +979,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
             ),
             child: Text(
               widget.quality,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 0.6,
                 color: DorynthColors.primary,
@@ -1037,13 +1031,14 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                         style: TextStyle(
                           fontSize: active ? 22 : 17,
                           height: 1.2,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.normal,
+                          fontWeight: active
+                              ? FontWeight.w700
+                              : FontWeight.normal,
                           color: active
                               ? DorynthColors.primary
                               : future
-                                  ? DorynthColors.text3
-                                  : DorynthColors.text2,
+                              ? DorynthColors.text3
+                              : DorynthColors.text2,
                         ),
                       ),
                     ),
@@ -1064,10 +1059,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                 SizedBox(height: 10),
                 Text(
                   widget.lyricsVisible ? tr("纯音乐 / 暂无歌词") : tr("歌词已隐藏"),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: DorynthColors.text3,
-                  ),
+                  style: TextStyle(fontSize: 13, color: DorynthColors.text3),
                 ),
               ],
             ),
@@ -1091,7 +1083,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                   ),
                   const Spacer(),
                   if (widget.lyricsVisible && widget.lyrics.isNotEmpty)
-                    const Text(
+                    Text(
                       "LIVE",
                       style: TextStyle(
                         fontSize: 11,
@@ -1111,7 +1103,12 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
           ),
         ),
         // Lyrics sit directly on the ambient backdrop: no card frame.
-        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: body)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: body,
+          ),
+        ),
       ],
     );
   }
@@ -1137,13 +1134,13 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
         children: <Widget>[
           Text(
             panel.label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               letterSpacing: 2.6,
               color: DorynthColors.primary,
             ),
           ),
-          const Divider(color: DorynthColors.line, height: 12),
+          Divider(color: DorynthColors.line, height: 12),
           Expanded(child: panel.child),
         ],
       ),
@@ -1216,7 +1213,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                         children: <Widget>[
                           Text(
                             widget.positionText,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: DorynthColors.text2,
                             ),
@@ -1224,7 +1221,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
                           const Spacer(),
                           Text(
                             widget.durationText,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: DorynthColors.text2,
                             ),
@@ -1253,7 +1250,7 @@ class _BigScreenScaffoldState extends State<BigScreenScaffold>
 
 class _NowPlayingPulse extends AnimatedWidget {
   const _NowPlayingPulse({required Animation<double> animation})
-      : super(listenable: animation);
+    : super(listenable: animation);
 
   @override
   Widget build(BuildContext context) {
@@ -1274,11 +1271,11 @@ class _NowPlayingPulse extends AnimatedWidget {
   }
 
   Widget _bar(double height) => Container(
-        width: 3,
-        height: height,
-        decoration: BoxDecoration(
-          color: DorynthColors.primary,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      );
+    width: 3,
+    height: height,
+    decoration: BoxDecoration(
+      color: DorynthColors.primary,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
 }

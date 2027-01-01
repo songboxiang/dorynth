@@ -231,10 +231,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                 SizedBox(height: 10),
                 Text(
                   tr("当前：{0}", [_statusText]),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: DorynthColors.text2,
-                  ),
+                  style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                 ),
                 SizedBox(height: 10),
                 _bandBoard(),
@@ -282,7 +279,7 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                           alignment: Alignment.centerRight,
                           child: Text(
                             db > 0 ? "+${db.round()}" : "${db.round()}",
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 9,
                               color: DorynthColors.text3,
                             ),
@@ -326,12 +323,12 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                           children: <Widget>[
                             Text(
                               "${_bands[i].gainDb >= 0 ? '+' : ''}${_bands[i].gainDb.toStringAsFixed(2)}",
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: DorynthColors.gold,
                               ),
                             ),
-                            const Text(
+                            Text(
                               "dB",
                               style: TextStyle(
                                 fontSize: 9,
@@ -375,12 +372,12 @@ class _EqStudioPageState extends State<_EqStudioPage> {
                           children: <Widget>[
                             Text(
                               _eqFrequencyLabel(_bands[i].frequency),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: DorynthColors.text2,
                               ),
                             ),
-                            const Text(
+                            Text(
                               "Hz",
                               style: TextStyle(
                                 fontSize: 9,

@@ -44,7 +44,8 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
       final s = _settings.servers[index];
       // Defensive guard: a controller that was never loaded must not erase
       // an existing server address during an unrelated settings save.
-      final controllersEmpty = host.isEmpty &&
+      final controllersEmpty =
+          host.isEmpty &&
           _navExternalHost.text.trim().isEmpty &&
           user.isEmpty &&
           password.isEmpty;
@@ -154,7 +155,9 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
       );
       final info = await probeLms(target, onError: (_) {});
       if (info.reachable) {
-        return tr("连接成功 · {0}", [info.version.isEmpty ? tr("版本未知") : info.version]);
+        return tr("连接成功 · {0}", [
+          info.version.isEmpty ? tr("版本未知") : info.version,
+        ]);
       }
       return tr("连接失败 · {0}", [info.error ?? tr("请检查地址与端口")]);
     }
@@ -183,7 +186,9 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
       onError: (_) {},
     );
     if (info.reachable) {
-      return tr("连接成功 · {0}", [info.version.isEmpty ? tr("版本未知") : info.version]);
+      return tr("连接成功 · {0}", [
+        info.version.isEmpty ? tr("版本未知") : info.version,
+      ]);
     }
     return tr("连接失败 · {0}", [info.error ?? tr("请检查地址与账号")]);
   }
@@ -242,8 +247,7 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
     } else {
       type = await _pickServerType();
     }
-    if (type != DorynthServerType.lms &&
-        type != DorynthServerType.subsonic) {
+    if (type != DorynthServerType.lms && type != DorynthServerType.subsonic) {
       return;
     }
     if (!mounted) return;
@@ -269,14 +273,12 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
           ? (lms?.host ?? "")
           : (sub?.host ?? ""),
     );
-    final portCtrl = TextEditingController(
-      text: lms?.port ?? "9000",
-    );
-    final slimCtrl = TextEditingController(
-      text: lms?.slimPort ?? "3483",
-    );
+    final portCtrl = TextEditingController(text: lms?.port ?? "9000");
+    final slimCtrl = TextEditingController(text: lms?.slimPort ?? "3483");
     final userCtrl = TextEditingController(
-      text: type == DorynthServerType.lms ? (lms?.user ?? "") : (sub?.user ?? ""),
+      text: type == DorynthServerType.lms
+          ? (lms?.user ?? "")
+          : (sub?.user ?? ""),
     );
     final passCtrl = TextEditingController(
       text: type == DorynthServerType.lms
@@ -395,7 +397,9 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
     if (type == DorynthServerType.lms) {
       final draft = LmsServer(
         id: id,
-        name: nameCtrl.text.trim().isEmpty ? tr("我的 LMS 服务器") : nameCtrl.text.trim(),
+        name: nameCtrl.text.trim().isEmpty
+            ? tr("我的 LMS 服务器")
+            : nameCtrl.text.trim(),
         host: hostCtrl.text.trim(),
         port: portCtrl.text.trim(),
         slimPort: slimCtrl.text.trim(),
@@ -424,34 +428,37 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
       }
       _log("${editingId == null ? tr("添加") : tr("修改")} LMS 服务器：${draft.name}");
     } else {
-
-    final draft = OpenSubsonicServer(
-      id: id,
-      name: nameCtrl.text.trim().isEmpty ? tr("我的音乐服务器") : nameCtrl.text.trim(),
-      host: hostCtrl.text.trim(),
-      externalHost: externalCtrl.text.trim(),
-      user: userCtrl.text.trim(),
-      password: passCtrl.text,
-      credsPath: credsCtrl.text.trim(),
-    );
-    final i = _settings.servers.indexWhere((s) => s.id == id);
-    setState(() {
-      if (i >= 0) {
-        _settings.servers[i] = draft;
-      } else {
-        _settings.servers.add(draft);
-      }
-      _settings.activeServerId = id;
-      _selectedServerKey = id;
-    });
-    _navResolvedHost = "";
-    _navResolvedServerId = "";
-    _navLastProbe = null;
-    _loadActiveServerIntoControllers();
-    await _saveSettings();
-    await _switchServer(id);
-    _settingsRevision.value++;
-    _log("${editingId == null ? tr("添加") : tr("修改")} Subsonic REST 服务器：${draft.name}");
+      final draft = OpenSubsonicServer(
+        id: id,
+        name: nameCtrl.text.trim().isEmpty
+            ? tr("我的音乐服务器")
+            : nameCtrl.text.trim(),
+        host: hostCtrl.text.trim(),
+        externalHost: externalCtrl.text.trim(),
+        user: userCtrl.text.trim(),
+        password: passCtrl.text,
+        credsPath: credsCtrl.text.trim(),
+      );
+      final i = _settings.servers.indexWhere((s) => s.id == id);
+      setState(() {
+        if (i >= 0) {
+          _settings.servers[i] = draft;
+        } else {
+          _settings.servers.add(draft);
+        }
+        _settings.activeServerId = id;
+        _selectedServerKey = id;
+      });
+      _navResolvedHost = "";
+      _navResolvedServerId = "";
+      _navLastProbe = null;
+      _loadActiveServerIntoControllers();
+      await _saveSettings();
+      await _switchServer(id);
+      _settingsRevision.value++;
+      _log(
+        "${editingId == null ? tr("添加") : tr("修改")} Subsonic REST 服务器：${draft.name}",
+      );
     }
 
     for (final c in <TextEditingController>[
@@ -586,7 +593,9 @@ extension _DorynthHomeServerMethods on _DorynthHomeState {
     try {
       if (!dorynthHeadless) await _settingsStore.save(_settings);
       _log(
-        tr("配置已保存（上次输出设备：{0}）", [_coreParams.device.isEmpty ? tr("默认") : _coreParams.device]),
+        tr("配置已保存（上次输出设备：{0}）", [
+          _coreParams.device.isEmpty ? tr("默认") : _coreParams.device,
+        ]),
       );
     } catch (e) {
       _log("配置保存失败 ${e.toString().split("\n").first}");

@@ -1,5 +1,7 @@
 import "dart:convert";
+
 import "package:crypto/crypto.dart";
+
 import "../core/models.dart";
 
 /// Pure OpenSubsonic protocol helpers. No network access here: every parser
@@ -212,20 +214,26 @@ List<SongInfo> parseSearch3Songs(
 }
 
 /// /rest/getArtists artist index, flattened in index order.
-List<ArtistInfo> parseArtists(Map<String, dynamic> root, String base, {SubsonicAuth? auth}) {
+List<ArtistInfo> parseArtists(
+  Map<String, dynamic> root,
+  String base, {
+  SubsonicAuth? auth,
+}) {
   final artists = _asMap(response(root)["artists"]) ?? <String, dynamic>{};
   final out = <ArtistInfo>[];
   for (final idx in _asList(artists["index"])) {
     final group = _asMap(idx) ?? <String, dynamic>{};
     for (final e in _asList(group["artist"])) {
       final m = _asMap(e) ?? <String, dynamic>{};
-      out.add(ArtistInfo(
-        id: _str(m["id"]),
-        name: _str(m["name"]),
-        coverUrl: _coverUrl(base, auth, _str(m["coverArt"])),
-        albumCount: _int(m["albumCount"]),
-        sortName: _str(m["sortName"]),
-      ));
+      out.add(
+        ArtistInfo(
+          id: _str(m["id"]),
+          name: _str(m["name"]),
+          coverUrl: _coverUrl(base, auth, _str(m["coverArt"])),
+          albumCount: _int(m["albumCount"]),
+          sortName: _str(m["sortName"]),
+        ),
+      );
     }
   }
   return out;
@@ -357,7 +365,6 @@ List<PlaylistEntry> parsePlaylistTracks(
     return PlaylistEntry(song: song, entryId: _str(m["id"]), index: e.key);
   }).toList();
 }
-
 
 /// Change token returned by Subsonic `getScanStatus`. Navidrome bumps
 /// `lastScan` whenever a library scan completes, so an identical token means

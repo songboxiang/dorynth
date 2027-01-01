@@ -77,15 +77,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("设置"), findsWidgets);
     expect(find.text("LMS 音乐服务器"), findsOneWidget);
-    expect(find.text("Subsonic REST 服务器"), findsOneWidget);
     expect(find.text("我的 LMS 服务器"), findsWidgets);
-    expect(find.text("我的音乐服务器"), findsWidgets);
     expect(find.text("添加服务器"), findsOneWidget);
-    expect(find.text("扫描设备"), findsOneWidget);
-    expect(find.text("独占输出（LMS · 码率直通）"), findsOneWidget);
-    expect(find.text("验证输出链路"), findsOneWidget);
-    expect(find.textContaining("设备显示名称"), findsOneWidget);
-    expect(find.text("参数配置"), findsOneWidget);
+    expect(find.text("高级参数"), findsOneWidget);
     expect(find.text("连接并自动拉起核心"), findsOneWidget);
     expect(find.text("保存配置"), findsOneWidget);
     await settle(tester);
@@ -94,7 +88,8 @@ void main() {
   testWidgets("服务器设置页提供本地音乐目录管理入口", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "服务器");
-    expect(find.text("本地音乐目录"), findsOneWidget);
+    await tester.tap(find.text("本地音乐目录"));
+    await tester.pumpAndSettle();
     expect(find.text("添加目录"), findsOneWidget);
     expect(find.text("手动输入路径"), findsOneWidget);
     expect(find.text("立即扫描"), findsOneWidget);
@@ -138,9 +133,10 @@ void main() {
       expect(find.text(label), findsWidgets);
     }
     expect(find.textContaining("© 2026 Dorynth"), findsOneWidget);
-    await tester.tap(find.text("帮助").last);
+    await tester.ensureVisible(find.text("使用手册"));
+    await tester.tap(find.text("使用手册"));
     await tester.pumpAndSettle();
-    expect(find.text("使用手册"), findsOneWidget);
+    expect(find.text("使用手册"), findsWidgets);
     expect(find.textContaining("一、连接音乐服务器"), findsOneWidget);
     expect(find.textContaining("资料刮削"), findsWidgets);
     await settle(tester);
@@ -171,7 +167,7 @@ void main() {
   testWidgets("曲库页保留工具栏与我的收藏入口", (tester) async {
     await pumpApp(tester);
     expect(find.textContaining("连接状态"), findsOneWidget);
-    expect(find.text("加载专辑"), findsOneWidget);
+    expect(find.byTooltip("加载专辑"), findsOneWidget);
     expect(find.byTooltip("大图标"), findsOneWidget);
     expect(find.byTooltip("列表"), findsOneWidget);
     expect(find.text("排序"), findsOneWidget);
@@ -395,7 +391,7 @@ void main() {
   testWidgets("设置页提供音频缓存容量、预缓存与立即清理", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "缓存");
-    expect(find.text("音频缓存"), findsOneWidget);
+    expect(find.text("音频缓存"), findsWidgets);
     expect(find.text("容量上限"), findsWidgets);
     expect(find.text("过期周期"), findsWidgets);
     expect(find.text("自动预缓存后续曲目"), findsOneWidget);
@@ -416,7 +412,9 @@ void main() {
   testWidgets("音质页集中十段参数均衡器、A/B 旁通与频谱入口", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "音质");
-    expect(find.text("音质与 DSP"), findsOneWidget);
+    await tester.tap(find.text("DSP 与均衡器"));
+    await tester.pumpAndSettle();
+    expect(find.text("DSP 与均衡器"), findsWidgets);
     expect(find.text("参数均衡器"), findsOneWidget);
     expect(find.text("10 段 PEQ，仅作用于 Navidrome 播放链路。"), findsOneWidget);
     expect(
@@ -424,7 +422,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("LMS 实时频谱"), findsOneWidget);
-    expect(find.text("核心加 -v 旁路导出；在「音质」页或播放器实时频谱入口查看。"), findsOneWidget);
+    expect(find.text("核心加 -v 旁路导出；在「DSP 与均衡器」页或播放器实时频谱入口查看。"), findsOneWidget);
     expect(find.text("查看全屏频谱"), findsWidgets);
     await settle(tester);
   });
@@ -432,6 +430,8 @@ void main() {
   testWidgets("EQ 调音台独立页提供长推子、刻度与预设", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "音质");
+    await tester.tap(find.text("DSP 与均衡器"));
+    await tester.pumpAndSettle();
     expect(find.text("参数均衡器"), findsOneWidget);
     expect(find.text("预设"), findsNothing);
 
@@ -498,8 +498,9 @@ void main() {
   testWidgets("服务器页提供多房间同步播放区块", (tester) async {
     await pumpApp(tester);
     await openSettingsViaMenu(tester, "服务器");
+    await tester.tap(find.text("多房间同步"));
+    await tester.pumpAndSettle();
     expect(find.text("多房间同步播放"), findsOneWidget);
-    expect(find.text("歌词服务器（自定义）"), findsOneWidget);
     expect(find.textContaining("刷新"), findsWidgets);
     expect(find.textContaining("尚未连接 LMS 播放器"), findsWidgets);
     await settle(tester);

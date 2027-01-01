@@ -310,7 +310,7 @@ class _SpectrumPainter extends CustomPainter {
             : "${frequency.round()}";
         labelPainter.text = TextSpan(
           text: label,
-          style: const TextStyle(fontSize: 9, color: DorynthColors.text3),
+          style: TextStyle(fontSize: 9, color: DorynthColors.text3),
         );
         labelPainter.layout();
         final left = (x - labelPainter.width / 2)
@@ -331,5 +331,13 @@ bool peakRidesBar(double display, double peak) => peak <= display + 0.002;
 
 /// Collapse a raw FFT packet into the notifier consumed by [SpectrumBars].
 /// Exposed as a top-level helper so it can be tested without a widget.
-List<double> spectrumBarsFromFft(Float32List fft, int barCount) =>
-    shapeDisplayBars(normalizedFftToBars(fft, barCount));
+///
+/// [sampleRate] lets the bars map onto a real frequency axis; pass the engine
+/// rate (SoLoud) so LMS and OpenSubsonic/local draws share the same layout.
+List<double> spectrumBarsFromFft(
+  Float32List fft,
+  int barCount, {
+  int sampleRate = 0,
+}) => shapeDisplayBars(
+  normalizedFftToBars(fft, barCount, sampleRate: sampleRate),
+);

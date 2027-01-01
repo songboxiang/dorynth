@@ -26,24 +26,23 @@ class LocalRoot {
     bool? enabled,
     int? lastScanMs,
     int? songCount,
-  }) =>
-      LocalRoot(
-        id: id,
-        path: path,
-        name: name ?? this.name,
-        enabled: enabled ?? this.enabled,
-        lastScanMs: lastScanMs ?? this.lastScanMs,
-        songCount: songCount ?? this.songCount,
-      );
+  }) => LocalRoot(
+    id: id,
+    path: path,
+    name: name ?? this.name,
+    enabled: enabled ?? this.enabled,
+    lastScanMs: lastScanMs ?? this.lastScanMs,
+    songCount: songCount ?? this.songCount,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        "id": id,
-        "path": path,
-        "name": name,
-        "enabled": enabled,
-        "lastScanMs": lastScanMs,
-        "songCount": songCount,
-      };
+    "id": id,
+    "path": path,
+    "name": name,
+    "enabled": enabled,
+    "lastScanMs": lastScanMs,
+    "songCount": songCount,
+  };
 
   static LocalRoot? fromJson(dynamic raw) {
     if (raw is! Map) return null;
@@ -84,8 +83,7 @@ String normalizeLocalRootPath(String raw) {
       final absolute = Directory(dir.absolute.path);
       var ancestor = absolute;
       final tail = <String>[];
-      while (!ancestor.existsSync() &&
-          ancestor.path != ancestor.parent.path) {
+      while (!ancestor.existsSync() && ancestor.path != ancestor.parent.path) {
         tail.insert(0, _lastSegment(ancestor.path));
         ancestor = ancestor.parent;
       }
@@ -133,8 +131,8 @@ String localAlbumId(String albumArtist, String album) =>
 /// 封面缓存文件名：按歌曲绝对路径哈希，避免覆盖与非法字符。
 String localCoverCacheName(String normalizedPath, {String mime = ""}) =>
     mime.toLowerCase().contains("png")
-        ? "${_sha1Hex(normalizedPath)}.png"
-        : "${_sha1Hex(normalizedPath)}.jpg";
+    ? "${_sha1Hex(normalizedPath)}.png"
+    : "${_sha1Hex(normalizedPath)}.jpg";
 
 List<LocalRoot> parseLocalRoots(dynamic raw) {
   if (raw is! List) return const <LocalRoot>[];

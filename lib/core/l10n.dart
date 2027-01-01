@@ -36,8 +36,9 @@ extension AppLocaleX on AppLocale {
 
 /// Global locale notifier. The root widget rebuilds when this changes, so
 /// switching language takes effect immediately without restarting the app.
-final ValueNotifier<AppLocale> appLocaleNotifier =
-    ValueNotifier<AppLocale>(AppLocale.zh);
+final ValueNotifier<AppLocale> appLocaleNotifier = ValueNotifier<AppLocale>(
+  AppLocale.zh,
+);
 
 /// Translate a source string into the active locale.
 ///

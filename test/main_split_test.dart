@@ -14,6 +14,7 @@ void main() {
       "home_transport.dart",
       "home_dsp.dart",
       "home_local.dart",
+      "home_diag.dart",
     ];
 
     for (final name in parts) {

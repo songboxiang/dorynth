@@ -28,15 +28,15 @@ class PlaylistScaffold extends StatefulWidget {
   final Future<List<PlaylistEntry>> Function(PlaylistInfo playlist) loadTracks;
   final Future<String> Function(String name) createPlaylist;
   final Future<bool> Function(PlaylistInfo playlist, String newName)
-      renamePlaylist;
+  renamePlaylist;
   final Future<bool> Function(PlaylistInfo playlist) deletePlaylist;
   final Future<bool> Function(PlaylistInfo playlist, PlaylistEntry entry)
-      removeTrack;
+  removeTrack;
   final Future<void> Function(List<SongInfo> songs) playAll;
+
   /// Play the whole playlist starting from the tapped track, so the
   /// next/previous controls keep working inside the saved playlist.
-  final Future<void> Function(List<SongInfo> songs, int startIndex)
-      playFrom;
+  final Future<void> Function(List<SongInfo> songs, int startIndex) playFrom;
   final ValueChanged<String>? onLog;
 
   @override
@@ -89,10 +89,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
     });
   }
 
-  Future<String?> _askName({
-    required String title,
-    String initial = "",
-  }) async {
+  Future<String?> _askName({required String title, String initial = ""}) async {
     final controller = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
@@ -150,10 +147,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: DorynthColors.surface,
-        title: Text(
-          tr("删除歌单"),
-          style: TextStyle(color: DorynthColors.text),
-        ),
+        title: Text(tr("删除歌单"), style: TextStyle(color: DorynthColors.text)),
         content: Text(
           tr("确定要从服务器删除「{0}」吗？此操作不可撤销。", [playlist.name]),
           style: TextStyle(color: DorynthColors.text2),
@@ -198,7 +192,8 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
         titleSpacing: 0,
         title: Text(
           tr("歌单 · {0}", [widget.sourceLabel]),
-          style: DorynthType.displayOf(17).copyWith(fontWeight: FontWeight.w600),
+          style: DorynthType.displayOf(17)
+              .copyWith(fontWeight: FontWeight.w600),
         ),
         actions: <Widget>[
           IconButton(
@@ -226,76 +221,75 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                       ),
                     )
                   : _playlists.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Text(
-                              tr("还没有歌单\n点右上角 + 新建"),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: DorynthColors.text3,
-                              ),
+                  ? Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                          tr("还没有歌单\n点右上角 + 新建"),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: DorynthColors.text3,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _playlists.length,
+                      itemBuilder: (context, i) {
+                        final p = _playlists[i];
+                        final active = p.id == _selected?.id;
+                        return ListTile(
+                          dense: true,
+                          selected: active,
+                          selectedTileColor: DorynthColors.surface2,
+                          title: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: active
+                                  ? DorynthColors.primary
+                                  : DorynthColors.text,
                             ),
                           ),
-                        )
-                      : ListView.builder(
-                          itemCount: _playlists.length,
-                          itemBuilder: (context, i) {
-                            final p = _playlists[i];
-                            final active = p.id == _selected?.id;
-                            return ListTile(
-                              dense: true,
-                              selected: active,
-                              selectedTileColor: DorynthColors.surface2,
-                              title: Text(
-                                p.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: active
-                                      ? DorynthColors.primary
-                                      : DorynthColors.text,
-                                ),
+                          subtitle: p.songCount > 0
+                              ? Text(
+                                  tr("{0} 首", [p.songCount]),
+                                  style: TextStyle(fontSize: 11),
+                                )
+                              : null,
+                          onTap: () => unawaited(_open(p)),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: tr("歌单操作"),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.more_vert, size: 16),
+                            color: DorynthColors.surface,
+                            itemBuilder: (_) => <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: "rename",
+                                child: Text(tr("重命名")),
                               ),
-                              subtitle: p.songCount > 0
-                                  ? Text(
-                                      tr("{0} 首", [p.songCount]),
-                                      style: TextStyle(fontSize: 11),
-                                    )
-                                  : null,
-                              onTap: () => unawaited(_open(p)),
-                              trailing: PopupMenuButton<String>(
-                                tooltip: tr("歌单操作"),
-                                padding: EdgeInsets.zero,
-                                icon: Icon(Icons.more_vert, size: 16),
-                                color: DorynthColors.surface,
-                                itemBuilder: (_) =>
-                                    <PopupMenuEntry<String>>[
-                                  PopupMenuItem<String>(
-                                    value: "rename",
-                                    child: Text(tr("重命名")),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: "delete",
-                                    child: Text(tr("删除")),
-                                  ),
-                                ],
-                                onSelected: (value) {
-                                  if (value == "rename") {
-                                    unawaited(_rename(p));
-                                  } else if (value == "delete") {
-                                    unawaited(_delete(p));
-                                  }
-                                },
+                              PopupMenuItem<String>(
+                                value: "delete",
+                                child: Text(tr("删除")),
                               ),
-                            );
-                          },
-                        ),
+                            ],
+                            onSelected: (value) {
+                              if (value == "rename") {
+                                unawaited(_rename(p));
+                              } else if (value == "delete") {
+                                unawaited(_delete(p));
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
-          const VerticalDivider(color: DorynthColors.line, width: 1),
+          VerticalDivider(color: DorynthColors.line, width: 1),
           Expanded(child: _detail()),
         ],
       ),
@@ -322,7 +316,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
               Expanded(
                 child: Text(
                   playlist.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                     color: DorynthColors.text,
@@ -339,9 +333,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                 onPressed: _tracks.isEmpty
                     ? null
                     : () => unawaited(
-                        widget.playAll(
-                          _tracks.map((e) => e.song).toList(),
-                        ),
+                        widget.playAll(_tracks.map((e) => e.song).toList()),
                       ),
                 icon: Icon(Icons.play_arrow, size: 16),
                 label: Text(tr("播放全部 ({0})", [_tracks.length])),
@@ -374,7 +366,7 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                         width: 30,
                         child: Text(
                           song.trackText.isEmpty ? "♪" : song.trackText,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             color: DorynthColors.text3,
                           ),
@@ -395,17 +387,16 @@ class _PlaylistScaffoldState extends State<PlaylistScaffold> {
                               style: TextStyle(fontSize: 11),
                             ),
                       onTap: () => unawaited(
-                        widget.playFrom(
-                          _tracks.map((e) => e.song).toList(),
-                          i,
-                        ),
+                        widget.playFrom(_tracks.map((e) => e.song).toList(), i),
                       ),
                       trailing: IconButton(
                         icon: Icon(Icons.remove_circle_outline, size: 16),
                         tooltip: tr("从歌单移除"),
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints.tightFor(width: 28, height: 28),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 28,
+                          height: 28,
+                        ),
                         onPressed: () => unawaited(_remove(entry)),
                       ),
                     );

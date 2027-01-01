@@ -23,8 +23,8 @@ import "local/tags.dart";
 import "local/roots.dart";
 import "local/scanner.dart";
 import "core/library_sync.dart";
-import "package:flutter_soloud/flutter_soloud.dart"
-    show AudioVisualizationData;
+
+import "package:flutter_soloud/flutter_soloud.dart" show AudioVisualizationData;
 
 import "audio/eq.dart";
 import "audio/quality.dart";
@@ -41,6 +41,8 @@ import "navidrome/subsonic.dart";
 import "squeezelite/core_runner.dart";
 import "squeezelite/vis_reader.dart";
 import "ui/dorynth_theme.dart";
+import "ui/brand_mark.dart";
+import "ui/skin_pack.dart";
 import "ui/big_screen.dart";
 import "ui/spectrum.dart";
 import "ui/keyboard_shortcuts.dart";
@@ -54,11 +56,22 @@ part "home_vis.dart";
 part "home_transport.dart";
 part "home_dsp.dart";
 part "home_local.dart";
+part "home_diag.dart";
+part "home_settings.dart";
+part "home_onboarding.dart";
 
 /// Startup auto-restore can be disabled in widget tests to avoid real network
 /// and CoreRunner side effects. Production always keeps the default true.
 bool dorynthAutoRestore = true;
 bool dorynthSkipCoverEnrichment = false;
+
+/// First-run onboarding wizard (language -> library setup). Disabled
+/// automatically under `flutter test` (FLUTTER_TEST is set) so hermetic
+/// widget tests are never blocked by the wizard. Set DORYNTH_ONBOARDING=0
+/// to skip it manually.
+bool dorynthOnboardingEnabled =
+    Platform.environment["DORYNTH_ONBOARDING"] != "0" &&
+    Platform.environment["FLUTTER_TEST"] != "true";
 
 /// Headless verification must not persist its temporary library/player state.
 bool dorynthHeadless = false;
@@ -137,18 +150,23 @@ class DorynthApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // Do NOT rebuild MaterialApp on locale changes: that would tear down the
     // Navigator stack (settings page) mid-session. Pages listen directly.
-    return MaterialApp(
-      title: "Dorynth v2",
-      supportedLocales: AppLocale.values
-          .map((l) => Locale(l.code))
-          .toList(growable: false),
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: dorynthTheme(),
-      home: const DorynthHome(),
+    // Theme changes are safe: MaterialApp only swaps inherited styles, the
+    // Navigator keeps its stack, so switching skins never loses state.
+    return ValueListenableBuilder<String>(
+      valueListenable: DorynthSkinController.skinId,
+      builder: (context, skinId, _) => MaterialApp(
+        title: "Dorynth v2",
+        supportedLocales: AppLocale.values
+            .map((l) => Locale(l.code))
+            .toList(growable: false),
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: dorynthTheme(DorynthSkins.byId(skinId)),
+        home: const DorynthHome(),
+      ),
     );
   }
 }
@@ -190,6 +208,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   Map<String, String> _artistCoverUrls = <String, String>{};
   Map<String, String> _trackInfo = const <String, String>{};
   String _lyricSource = "";
+
   /// Raw LRC text behind the currently displayed lyrics, when downloaded.
   String _lyricRawText = "";
   String _lyricCacheKey = "";
@@ -204,6 +223,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   /// Positive offset delays the displayed lyrics (lyrics run ahead of audio).
   int _lyricOffsetMs = 0;
+
   /// Lyric timeline rate. <1 slows a lyric file that runs ahead of the audio.
   double _lyricSpeed = 1.0;
   final ScrollController _lyricScroll = ScrollController();
@@ -257,6 +277,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   LmsTarget? _target;
   CoreRunner? _runner;
   LmsVisReader? _lmsVis;
+
   /// Serializes every core lifecycle step. Rapid visualization toggles
   /// used to interleave two restarts and leave two squeezelite processes
   /// playing the same LMS track out of sync.
@@ -264,16 +285,26 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   bool _coreBusy = false;
   Timer? _timer;
   String? _playerId;
+
   /// LMS multi-room sync state.
   List<PlayerInfo> _onlinePlayers = <PlayerInfo>[];
   List<SyncGroup> _syncGroups = <SyncGroup>[];
   Set<String> _mySyncPeers = <String>{};
   bool _syncBusy = false;
   final ValueNotifier<int> _syncRevision = ValueNotifier<int>(0);
+
   /// Latest generated audio-path diagnostic.
   AudioDiagnostic? _audioDiagnostic;
   bool _busy = false;
+  int _settingsNavIndex = 0;
+  bool _lmsConnAdvancedOpen = false;
+  bool _lmsParamsAdvancedOpen = false;
+
   /// Visible acknowledgement for one-shot control buttons (connect/stop/etc).
+  /// Third-party skin packs (Phase 3): loaded once at startup, refreshed
+  /// on import/delete from the appearance page.
+  final SkinPackStore _skinPackStore = SkinPackStore();
+  List<SkinPackInfo> _skinPacks = const <SkinPackInfo>[];
   _ActionFeedback? _actionFeedback;
   String _lmsVersion = "-";
   int _playerCount = -1;
@@ -305,9 +336,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       if (mounted) _playerRevision.value++;
     });
   }
+
   /// Dedicated notifier: a log line must not rebuild the whole player tree.
-  final ValueNotifier<List<String>> _logs =
-      ValueNotifier<List<String>>(<String>[]);
+  final ValueNotifier<List<String>> _logs = ValueNotifier<List<String>>(
+    <String>[],
+  );
   List<AlbumInfo> _albums = <AlbumInfo>[];
   List<SongInfo> _songs = <SongInfo>[];
 
@@ -334,8 +367,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   /// FFT bars are delivered by the engine stream into this leaf notifier so
   /// the spectrum never rebuilds the player tree.
-  final ValueNotifier<List<double>> _spectrumBars =
-      ValueNotifier<List<double>>(const <double>[]);
+  final ValueNotifier<List<double>> _spectrumBars = ValueNotifier<List<double>>(
+    const <double>[],
+  );
   final SpectrumSmoother _navBarsSmoother = SpectrumSmoother(32);
   StreamSubscription<AudioVisualizationData>? _visualSub;
   List<String> _navDevices = const <String>[];
@@ -346,6 +380,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   StreamSubscription<Duration?>? _durationSub;
   StreamSubscription<PlayerState>? _stateSub;
   bool _autoAdvancing = false;
+
   /// Incremented on each Navidrome track load. A decoded duration from the
   /// previous track is stale until durationStream reports the new one.
   int _navLoadEpoch = 0;
@@ -356,6 +391,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   String _lastAudioTrackId = "";
   bool _seeking = false;
   double _seekValue = 0;
+  // Incremented whenever a drag starts/ends or a track changes, so a slow
+  // seek completion can tell whether it still owns the progress bar.
+  int _seekSerial = 0;
 
   /// 连接页当前展开配置的服务器 key："lms" 或 OpenSubsonic 的 server id。
   String _selectedServerKey = "lms";
@@ -385,6 +423,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _settings = _settingsStore.load();
+    // Load third-party skin packs before applying the persisted skin so a
+    // custom skinId resolves on first paint.
+    _skinPacks = _skinPackStore.loadAll();
+    DorynthSkins.custom = _skinPacks.map((pack) => pack.skin).toList();
+    // Runs before the first frame paints, so the persisted skin applies with
+    // no visible fallback flash of the default theme.
+    DorynthSkinController.use(_settings.skinId);
     appLocaleNotifier.value = AppLocaleX.fromCode(_settings.localeCode);
     appLocaleNotifier.addListener(_onLocaleChanged);
     _audioCache = NavidromeCache(
@@ -409,7 +454,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     _appZipUrl.text = _settings.appZipUrl;
     _appSumsUrl.text = _settings.appSumsUrl;
     final persistedLibrary = _settings.activeLibrary;
-    _activeLibrary = (persistedLibrary == "navidrome" || persistedLibrary == "local")
+    _activeLibrary =
+        (persistedLibrary == "navidrome" || persistedLibrary == "local")
         ? persistedLibrary
         : "lms";
     _source = _activeLibrary;
@@ -438,6 +484,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     // Restore the last active library automatically: LMS needs a live player
     // (target + playerId) before play works; OpenSubsonic needs its album list.
     if (dorynthAutoRestore &&
+        _settings.onboardingDone &&
         !autoConnect &&
         !autoPlay &&
         !autoUpdate &&
@@ -561,18 +608,16 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       : (_isClientStream ? _settings.activeServerId : "lms");
 
   List<SongInfo> get _visibleFavorites => _favorites
-      .where(
-        (f) => f.source == _source && f.serverId == _favoriteServerId,
-      )
+      .where((f) => f.source == _source && f.serverId == _favoriteServerId)
       .map((f) => f.song)
       .toList();
 
   bool _isFavorite(SongInfo song) => _favorites.any(
-        (f) =>
-            f.song.id == song.id &&
-            f.source == _source &&
-            f.serverId == _favoriteServerId,
-      );
+    (f) =>
+        f.song.id == song.id &&
+        f.source == _source &&
+        f.serverId == _favoriteServerId,
+  );
 
   Future<void> _toggleFavorite(SongInfo song) async {
     final source = _source;
@@ -612,10 +657,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   /// Play a list as one queue: local queue on Navidrome, server-side queue on
   /// LMS so next/previous follow the same order as the displayed list.
-  Future<void> _playSongList(
-    List<SongInfo> songs, {
-    int startIndex = 0,
-  }) async {
+  Future<void> _playSongList(List<SongInfo> songs, {int startIndex = 0}) async {
     if (songs.isEmpty) return;
     final index = startIndex < 0
         ? 0
@@ -837,120 +879,6 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     _extraCtrl.text = _coreParams.extraArgs;
   }
 
-  List<Widget> _serverListWidgets() {
-    final items = <Widget>[
-      Text(tr("LMS 音乐服务器"), style: TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 6),
-    ];
-    for (final lms in _settings.lmsServers) {
-      final active =
-          _settings.activeLmsId == lms.id && _activeLibrary == "lms";
-      items.add(
-        Card(
-          child: ListTile(
-            selected: _selectedServerKey == "lms" && _settings.activeLmsId == lms.id,
-            leading: Icon(Icons.dns_outlined),
-            title: Text(lms.name),
-            subtitle: Text(
-              lms.host.isEmpty
-                  ? tr("未设置地址")
-                  : "${lms.host}:${lms.port} · ${active ? _lmsVersion : "未选中"}",
-            ),
-            trailing: Wrap(
-              spacing: 4,
-              children: <Widget>[
-                if (active)
-                  Icon(Icons.check_circle, color: Colors.indigo)
-                else
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_switchLmsServer(lms.id)),
-                    child: Text(tr("切换")),
-                  ),
-                TextButton(
-                  onPressed: () =>
-                      unawaited(_showServerEditor(editKey: "lms:${lms.id}")),
-                  child: Text(tr("修改")),
-                ),
-                IconButton(
-                  tooltip: tr("删除服务器"),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: _settings.lmsServers.length <= 1
-                      ? null
-                      : () => unawaited(_deleteLmsServer(lms.id)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    items.add(const SizedBox(height: 8));
-    items.add(
-      Text(
-        tr("Subsonic REST 服务器"),
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-    );
-    items.add(const SizedBox(height: 6));
-    for (final server in _settings.servers) {
-      final active =
-          _settings.activeServerId == server.id &&
-          _activeLibrary == "navidrome";
-      items.add(
-        Card(
-          child: ListTile(
-            selected: _selectedServerKey == server.id,
-            leading: Icon(Icons.cloud_outlined),
-            title: Text(server.name),
-            subtitle: Text(
-              server.host.isEmpty && server.externalHost.isEmpty
-                  ? tr("未设置地址")
-                  : "${server.host}${server.externalHost.isNotEmpty ? " → ${server.externalHost}" : ""} · ${server.id == _settings.activeServerId ? _navStatusText : "未选中"}",
-            ),
-            trailing: Wrap(
-              spacing: 4,
-              children: <Widget>[
-                if (active)
-                  Icon(Icons.check_circle, color: Colors.indigo)
-                else
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_switchServer(server.id)),
-                    child: Text(tr("切换")),
-                  ),
-                TextButton(
-                  onPressed: () => unawaited(
-                    _showServerEditor(editKey: "subsonic:${server.id}"),
-                  ),
-                  child: Text(tr("修改")),
-                ),
-                IconButton(
-                  tooltip: tr("删除服务器"),
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: _settings.servers.length <= 1
-                      ? null
-                      : () => unawaited(_deleteServer(server.id)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    items.add(
-      OutlinedButton.icon(
-        onPressed: () => unawaited(_showServerEditor()),
-        icon: Icon(Icons.add),
-        label: Text(tr("添加服务器")),
-      ),
-    );
-    items.addAll(_localRootWidgets());
-    return items;
-  }
-
   Future<void> _testNavConnection() async {
     _navResolvedHost = "";
     _navResolvedServerId = "";
@@ -982,240 +910,6 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  List<Widget> _serverDetailWidgets() {
-    void markCustom() {
-      if (_coreParams.profile != "custom") {
-        _coreParams = _coreParams.copyWith(profile: "custom");
-      }
-    }
-
-    if (_selectedServerKey != "lms") {
-      return <Widget>[
-        Text(tr("服务器配置"), style: TextStyle(fontWeight: FontWeight.bold)),
-        SizedBox(height: 6),
-        _field(tr("服务器名称"), _navName),
-        _field(tr("内网地址（IP:端口）"), _navHost),
-        _field(tr("外网地址（域名，可选）"), _navExternalHost),
-        _field(tr("账号"), _navUser),
-        _field(tr("密码"), _navPass, obscure: true),
-        _field(tr("凭证路径（账号密码为空时读取）"), _navCreds),
-        SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: <Widget>[
-            ElevatedButton.icon(
-              onPressed: _busy ? null : () => unawaited(_testNavConnection()),
-              icon: Icon(Icons.link),
-              label: Text(tr("测试连接")),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(_saveSettings()),
-              icon: Icon(Icons.save),
-              label: Text(tr("保存配置")),
-            ),
-          ],
-        ),
-        SizedBox(height: 8),
-        Text(
-          _navStatusText,
-          style: TextStyle(
-            color: _navConnected ? Colors.green.shade700 : Colors.grey.shade700,
-          ),
-        ),
-      ];
-    }
-
-    return <Widget>[
-      Text(tr("服务器配置"), style: TextStyle(fontWeight: FontWeight.bold)),
-      SizedBox(height: 6),
-      _actionFeedbackWidget(),
-      _field(tr("服务器名称"), _lmsNameCtrl),
-      _field(tr("主机"), _host),
-      _field(tr("JSON-RPC 端口"), _port),
-      _field(tr("slimproto 端口"), _slim),
-      _field(tr("用户名（可留空，用配置文件）"), _user),
-      _field(tr("密码"), _pass, obscure: true),
-      _field(tr("旧配置路径（只读导入）"), _lmsCreds),
-      SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: <Widget>[
-          ElevatedButton.icon(
-            onPressed: _busy ? null : _importLmsCreds,
-            icon: Icon(Icons.file_open_outlined),
-            label: Text(tr("导入凭证")),
-          ),
-          ElevatedButton.icon(
-            onPressed: _busy ? null : () => unawaited(_connect()),
-            icon: Icon(Icons.link),
-            label: Text(tr("连接并自动拉起核心")),
-          ),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => unawaited(_stopCore()),
-            icon: Icon(Icons.stop_circle_outlined),
-            label: Text(tr("停止核心")),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => unawaited(_saveSettings()),
-            icon: Icon(Icons.save),
-            label: Text(tr("保存配置")),
-          ),
-        ],
-      ),
-      Divider(),
-      Text(tr("输出设备"), style: TextStyle(fontWeight: FontWeight.bold)),
-      SizedBox(height: 4),
-      _statusRow(tr("独占输出"), lmsOutputModeLabel(_coreParams)),
-      Text(
-        lmsExclusiveBoundary,
-        style: TextStyle(fontSize: 11, color: DorynthColors.text3, height: 1.5),
-      ),
-      const SizedBox(height: 4),
-      Builder(
-        builder: (ctx) => OutlinedButton.icon(
-          onPressed: () {
-            _runAudioDiagnostic();
-            Navigator.of(ctx).push(
-              MaterialPageRoute<void>(builder: (_) => _audioDiagnosticScreen()),
-            );
-          },
-          icon: Icon(Icons.graphic_eq_outlined, size: 16),
-          label: Text(tr("验证输出链路")),
-        ),
-      ),
-      Wrap(
-        spacing: 8,
-        children: <Widget>[
-          ElevatedButton.icon(
-            onPressed: () => unawaited(_scanOutputDevices()),
-            icon: Icon(Icons.radar),
-            label: Text(tr("扫描设备")),
-          ),
-        ],
-      ),
-      if (_deviceOptions.isEmpty)
-        Text(
-          tr("尚未扫描。上一次使用的设备会自动作为默认值；点「扫描设备」列出可用输出。"),
-          style: TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-      DropdownButtonFormField<String>(
-        initialValue: _deviceOptions.any((d) => d.name == _coreParams.device)
-            ? _coreParams.device
-            : null,
-        hint: Text(tr("选择输出设备（-o）")),
-        isExpanded: true,
-        dropdownColor: DorynthColors.surface,
-        style: const TextStyle(fontSize: 12, color: DorynthColors.text),
-        items: _deviceOptions
-            .map(
-              (d) => DropdownMenuItem<String>(
-                value: d.name,
-                child: Text(
-                  d.name,
-                  style: const TextStyle(fontSize: 12, color: DorynthColors.text),
-                ),
-              ),
-            )
-            .toList(),
-        onChanged: _deviceOptions.isEmpty
-            ? null
-            : (v) {
-                if (v == null) return;
-                setState(
-                  () => _coreParams = _coreParams.copyWith(
-                    device: v,
-                    deviceName: v,
-                    profile: "custom",
-                  ),
-                );
-              },
-      ),
-      _helpText("device"),
-      _field(tr("设备显示名称（重命名）"), _deviceNameCtrl, onChanged: (_) => markCustom()),
-      _helpText("deviceName"),
-      Divider(),
-      Text(tr("参数配置"), style: TextStyle(fontWeight: FontWeight.bold)),
-      Wrap(
-        spacing: 8,
-        children: coreProfiles.entries
-            .map(
-              (e) => FilterChip(
-                label: Text(
-                  tr(e.value),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: _coreParams.profile == e.key
-                        ? DorynthColors.background
-                        : DorynthColors.text,
-                  ),
-                ),
-                selected: _coreParams.profile == e.key,
-                selectedColor: DorynthColors.primary,
-                checkmarkColor: DorynthColors.background,
-                backgroundColor: DorynthColors.surface2,
-                side: BorderSide(color: DorynthColors.line),
-                onSelected: (_) => _applyCoreProfile(e.key),
-              ),
-            )
-            .toList(),
-      ),
-      SizedBox(height: 8),
-      _field(tr("播放器名称（-n）"), _playerNameCtrl, onChanged: (_) => markCustom()),
-      _helpText("playerName"),
-      _field(tr("目标延迟毫秒（-a 第一段）"), _latencyCtrl, onChanged: (_) => markCustom()),
-      _helpText("latencyMs"),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr("独占输出（LMS · 码率直通）")),
-        subtitle: Text(tr("开启 = 禁止 macOS 重采样（-a 第二段 0）；关闭 = 允许重采样（1）。")),
-        value: !_coreParams.allowResample,
-        onChanged: (v) => setState(
-          () => _coreParams = _coreParams.copyWith(
-            allowResample: !v,
-            profile: "custom",
-          ),
-        ),
-      ),
-      _helpText("allowResample"),
-      _field(tr("支持采样率（-r）"), _ratesCtrl, onChanged: (_) => markCustom()),
-      _helpText("rates"),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr("DSD over PCM 直通（-D）")),
-        value: _coreParams.dop,
-        onChanged: (v) => setState(
-          () => _coreParams = _coreParams.copyWith(dop: v, profile: "custom"),
-        ),
-      ),
-      _helpText("dop"),
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: _field(
-              tr("流缓冲 KB"),
-              _streamBufCtrl,
-              onChanged: (_) => markCustom(),
-            ),
-          ),
-          SizedBox(width: 8),
-          Expanded(
-            child: _field(
-              tr("输出缓冲 KB"),
-              _outBufCtrl,
-              onChanged: (_) => markCustom(),
-            ),
-          ),
-        ],
-      ),
-      _helpText("buffers"),
-      _field(tr("播放器型号（-M，可留空）"), _modelCtrl, onChanged: (_) => markCustom()),
-      _helpText("modelName"),
-      _field(tr("额外参数"), _extraCtrl, onChanged: (_) => markCustom()),
-      _helpText("extraArgs"),
-    ];
   }
 
   String _groupingLabel(LibraryGrouping g) {
@@ -1267,7 +961,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     return Row(
       children: <Widget>[
         Text(
-          tr("曲库 › {0} › {1}", [_groupingLabel(_libraryGrouping), _groupValueText]),
+          tr("曲库 › {0} › {1}", [
+            _groupingLabel(_libraryGrouping),
+            _groupValueText,
+          ]),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         const Spacer(),
@@ -1290,16 +987,16 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   List<Widget> _libraryIndexWidgets() {
     final source = _activeLibrary == "lms" ? _lmsAlbums : _albums;
     List<Widget> letterHeader(Set<String> available) => <Widget>[
-          _letterBar(available),
-          if (_letterFilter.isNotEmpty)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => setState(() => _letterFilter = ""),
-                child: Text(tr("清除首字母")),
-              ),
-            ),
-        ];
+      _letterBar(available),
+      if (_letterFilter.isNotEmpty)
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => setState(() => _letterFilter = ""),
+            child: Text(tr("清除首字母")),
+          ),
+        ),
+    ];
     if (_libraryGrouping == LibraryGrouping.artist) {
       // Album artist is the primary identity on both tracks; the server
       // getArtists index can disagree with the album tags on Navidrome.
@@ -1314,7 +1011,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           return ListTile(
             leading: _artistAvatar(a.name),
             title: Text(a.name.isEmpty ? tr("未知艺人") : a.name),
-            subtitle: a.albumCount > 0 ? Text(tr("{0} 张专辑", [a.albumCount])) : null,
+            subtitle: a.albumCount > 0
+                ? Text(tr("{0} 张专辑", [a.albumCount]))
+                : null,
             onTap: () => setState(() {
               _groupArtist = a.name;
               _letterFilter = "";
@@ -1326,9 +1025,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     if (_libraryGrouping == LibraryGrouping.genre) {
       final genres = _activeLibrary == "lms"
           ? groupAlbumsByGenre(source)
-          : (_genreIndex.isNotEmpty
-              ? _genreIndex
-              : groupAlbumsByGenre(source));
+          : (_genreIndex.isNotEmpty ? _genreIndex : groupAlbumsByGenre(source));
       final available = genres.map((g) => _initialOf(g.name)).toSet();
       final shown = _letterFilter.isEmpty
           ? genres
@@ -1358,7 +1055,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       return ListTile(
         leading: CircleAvatar(child: Icon(Icons.calendar_today)),
         title: Text("$y"),
-        subtitle: Text(tr("{0} 张专辑", [groupAlbumsByYear(source)[y]?.length ?? 0])),
+        subtitle: Text(
+          tr("{0} 张专辑", [groupAlbumsByYear(source)[y]?.length ?? 0]),
+        ),
         onTap: () => setState(() {
           _groupYear = y;
           _letterFilter = "";
@@ -1375,8 +1074,33 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   /// have entries stay bright so the index is scannable at a glance.
   Widget _letterBar(Set<String> available) {
     const letters = <String>[
-      "#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-      "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+      "#",
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J",
+      "K",
+      "L",
+      "M",
+      "N",
+      "O",
+      "P",
+      "Q",
+      "R",
+      "S",
+      "T",
+      "U",
+      "V",
+      "W",
+      "X",
+      "Y",
+      "Z",
     ];
     return DorynthGlassPanel(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1396,13 +1120,12 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
-                  backgroundColor:
-                      active ? DorynthColors.primary : Colors.transparent,
+                  backgroundColor: active
+                      ? DorynthColors.primary
+                      : Colors.transparent,
                 ),
                 onPressed: present
-                    ? () => setState(
-                          () => _letterFilter = active ? "" : letter,
-                        )
+                    ? () => setState(() => _letterFilter = active ? "" : letter)
                     : null,
                 child: Text(
                   letter,
@@ -1412,8 +1135,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                     color: active
                         ? DorynthColors.background
                         : (present
-                            ? DorynthColors.text
-                            : const Color(0x3A7D7466)),
+                              ? DorynthColors.text
+                              : const Color(0x3A7D7466)),
                   ),
                 ),
               ),
@@ -1453,10 +1176,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Widget _libraryToolbar() {
-    final available =
-        (_activeLibrary == "lms" ? _lmsAlbums : _albums)
-            .map((a) => _albumInitial(a))
-            .toSet();
+    final available = (_activeLibrary == "lms" ? _lmsAlbums : _albums)
+        .map((a) => _albumInitial(a))
+        .toSet();
     return DorynthGlassPanel(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       child: Column(
@@ -1478,7 +1200,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 ),
                 tooltip: tr("大图标"),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
                 onPressed: () {
                   setState(() => _libraryView = "grid");
                   _settings.libraryView = "grid";
@@ -1495,7 +1220,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 ),
                 tooltip: tr("列表"),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
                 onPressed: () {
                   setState(() => _libraryView = "list");
                   _settings.libraryView = "list";
@@ -1629,7 +1357,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     if (_activeLibrary == "navidrome") {
       final target = _navidromeTarget();
       if (target == null) return;
-      final note = await fetchNavidromeAlbumNote(target, album.id, onError: _log);
+      final note = await fetchNavidromeAlbumNote(
+        target,
+        album.id,
+        onError: _log,
+      );
       final bio = await fetchNavidromeArtistBio(
         target,
         album.artistId,
@@ -1654,8 +1386,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleGroup(List<AlbumInfo> albums) {
-    final key =
-        "group:${_groupingLabel(_libraryGrouping)}:$_groupValueText";
+    final key = "group:${_groupingLabel(_libraryGrouping)}:$_groupValueText";
     return _toggleExpansion(key, () => _groupTracks(albums));
   }
 
@@ -1666,10 +1397,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _expandedTrackList(
-    String key, {
-    bool includeHeader = true,
-  }) {
+  Widget _expandedTrackList(String key, {bool includeHeader = true}) {
     if (_expandedKey != key) return const SizedBox.shrink();
     if (_loadingTracks) {
       return const Padding(
@@ -1702,9 +1430,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             trailing: const Icon(Icons.play_arrow, size: 18),
             // Load the whole album queue with play_index, never a single
             // track: a single load collapses LMS's server queue to one item.
-            onTap: () => unawaited(
-              _playSongList(_expandedTracks, startIndex: e.key),
-            ),
+            onTap: () =>
+                unawaited(_playSongList(_expandedTracks, startIndex: e.key)),
           ),
         ),
         const Divider(),
@@ -1736,15 +1463,12 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         border: Border.all(color: const Color(0x33FFFFFF)),
       ),
       child: provider == null
-          ? const Icon(Icons.album, color: DorynthColors.text3, size: 30)
+          ? Icon(Icons.album, color: DorynthColors.text3, size: 30)
           : Image(
               image: provider,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.album,
-                color: DorynthColors.text3,
-                size: 30,
-              ),
+              errorBuilder: (_, __, ___) =>
+                  Icon(Icons.album, color: DorynthColors.text3, size: 30),
             ),
     );
   }
@@ -1789,10 +1513,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   SizedBox(height: 3),
                   Text(
                     album.artist.isEmpty ? tr("未知艺人") : album.artist,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: DorynthColors.text2,
-                    ),
+                    style: TextStyle(fontSize: 12, color: DorynthColors.text2),
                   ),
                   if (album.metaText.isNotEmpty)
                     Text(
@@ -1870,7 +1591,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                           ),
                         ),
                         child: provider == null
-                            ? const Icon(
+                            ? Icon(
                                 Icons.album,
                                 color: DorynthColors.text3,
                                 size: 34,
@@ -1878,7 +1599,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                             : Image(
                                 image: provider,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(
+                                errorBuilder: (_, __, ___) => Icon(
                                   Icons.album,
                                   color: DorynthColors.text3,
                                   size: 34,
@@ -1901,7 +1622,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                       a.artist.isEmpty ? tr("未知艺人") : a.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: DorynthColors.text3,
                       ),
@@ -1932,12 +1653,24 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   double _progressValue() {
     final d = _status.duration;
-    if (_seeking) {
-      return _seekValue.clamp(0.0, d <= 0 ? 1.0 : d.toDouble());
-    }
     if (d <= 0) return 0;
+    if (_seeking) {
+      return _seekValue.clamp(0.0, d.toDouble());
+    }
     final pos = _status.position;
     return pos > d ? d.toDouble() : pos.toDouble();
+  }
+
+  /// Time label shown next to the progress bar: follows the thumb while the
+  /// user is dragging/seeking instead of staying at the old position.
+  int _displayPositionSeconds() =>
+      _seeking ? _seekValue.round() : _status.position;
+
+  /// Abandon any in-flight drag when the track changes so a stale drag value
+  /// can never pin the new track's progress bar.
+  void _resetSeekDrag() {
+    _seekSerial++;
+    _seeking = false;
   }
 
   ImageProvider? _coverProvider(int size) {
@@ -1996,7 +1729,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   Widget _progressSlider() {
     // SoLoud decodes FLAC natively: seeking is accurate on both the local copy
-    // and the pull-buffer HTTP stream, so the slider is always draggable.
+    // and the pull-buffer HTTP stream, so the slider is draggable as soon as
+    // the duration is known.
+    final duration = _status.duration;
+    final canSeek = duration > 0;
     return SliderTheme(
       data: SliderTheme.of(context).copyWith(
         activeTrackColor: DorynthColors.primary,
@@ -2012,21 +1748,43 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         valueIndicatorColor: DorynthColors.primaryDark,
       ),
       child: Slider(
-        value: _progressValue(),
-        max: _status.duration == 0 ? 1 : _status.duration.toDouble(),
-        onChanged: (v) {
-          setState(() {
-            _seeking = true;
-            _seekValue = v;
-          });
-        },
-        onChangeEnd: (v) {
-          setState(() {
-            _seeking = false;
-            _seekValue = v;
-          });
-          unawaited(_seek(v.round()));
-        },
+        value: canSeek ? _progressValue() : 0,
+        max: canSeek ? duration.toDouble() : 1,
+        // A slider without a known duration would only be able to seek inside
+        // 0..1 s; keep it inert until the decoded/tag duration arrives.
+        onChanged: !canSeek
+            ? null
+            : (v) {
+                setState(() {
+                  if (!_seeking) _seekSerial++;
+                  _seeking = true;
+                  _seekValue = v;
+                });
+              },
+        onChangeStart: !canSeek
+            ? null
+            : (v) {
+                setState(() {
+                  _seekSerial++;
+                  _seeking = true;
+                  _seekValue = v;
+                });
+              },
+        onChangeEnd: !canSeek
+            ? null
+            : (v) {
+                final target = v.round();
+                final serial = ++_seekSerial;
+                setState(() {
+                  // Keep showing the released position until the seek has
+                  // been applied. Clearing _seeking here made the thumb flash
+                  // back to the old position while the engine / LMS command
+                  // was still in flight.
+                  _seeking = true;
+                  _seekValue = v;
+                });
+                unawaited(_seek(target, dragSerial: serial));
+              },
       ),
     );
   }
@@ -2093,12 +1851,18 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   List<Widget> _lmsLibraryWidgets() {
     if (_detailAlbum != null) return _albumDetailWidgets();
-    final showIndex = _libraryGrouping != LibraryGrouping.all && !_hasGroupValue;
+    final showIndex =
+        _libraryGrouping != LibraryGrouping.all && !_hasGroupValue;
     if (showIndex) {
       return <Widget>[
         _libraryGroupingBar(),
         SizedBox(height: 8),
-        Text(tr("{0}索引 · {1}", [_groupingLabel(_libraryGrouping), _currentServerName])),
+        Text(
+          tr("{0}索引 · {1}", [
+            _groupingLabel(_libraryGrouping),
+            _currentServerName,
+          ]),
+        ),
         const Divider(),
         ..._libraryIndexWidgets(),
       ];
@@ -2110,10 +1874,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         children: <Widget>[
           Text(tr("LMS 专辑 {0} / {1} 张", [albums.length, _lmsAlbums.length])),
           Spacer(),
-          ElevatedButton.icon(
+          IconButton(
+            tooltip: tr("加载专辑"),
+            icon: const Icon(Icons.refresh),
             onPressed: _busy ? null : () => unawaited(_loadLmsAlbums()),
-            icon: Icon(Icons.refresh),
-            label: Text(tr("加载专辑")),
           ),
         ],
       ),
@@ -2141,24 +1905,29 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
   List<Widget> _navLibraryWidgets() {
     if (_detailAlbum != null) return _albumDetailWidgets();
-    final showIndex = _libraryGrouping != LibraryGrouping.all && !_hasGroupValue;
+    final showIndex =
+        _libraryGrouping != LibraryGrouping.all && !_hasGroupValue;
     if (showIndex) {
       return <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(child: _field(tr("搜索歌曲 / 专辑"), _navSearch)),
-            SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _busy ? null : () => unawaited(_searchNavidrome()),
-              icon: Icon(Icons.search),
-              label: Text(tr("搜索")),
-            ),
-          ],
+        _field(
+          tr("搜索歌曲 / 专辑"),
+          _navSearch,
+          suffix: IconButton(
+            icon: const Icon(Icons.search, size: 18),
+            tooltip: tr("搜索"),
+            onPressed: _busy ? null : () => unawaited(_searchNavidrome()),
+          ),
+          onSubmitted: (_) => unawaited(_searchNavidrome()),
         ),
         SizedBox(height: 8),
         _libraryGroupingBar(),
         SizedBox(height: 8),
-        Text(tr("{0}索引 · {1}", [_groupingLabel(_libraryGrouping), _currentServerName])),
+        Text(
+          tr("{0}索引 · {1}", [
+            _groupingLabel(_libraryGrouping),
+            _currentServerName,
+          ]),
+        ),
         const Divider(),
         ..._libraryIndexWidgets(),
       ];
@@ -2166,24 +1935,23 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final albums = _filteredAlbums(_albums);
     return <Widget>[
       _libraryToolbar(),
-      Row(
-        children: <Widget>[
-          Expanded(child: _field(tr("搜索歌曲 / 专辑"), _navSearch)),
-          SizedBox(width: 8),
-          ElevatedButton.icon(
-            onPressed: _busy ? null : () => unawaited(_searchNavidrome()),
-            icon: Icon(Icons.search),
-            label: Text(tr("搜索")),
-          ),
-        ],
+      _field(
+        tr("搜索歌曲 / 专辑"),
+        _navSearch,
+        suffix: IconButton(
+          icon: const Icon(Icons.search, size: 18),
+          tooltip: tr("搜索"),
+          onPressed: _busy ? null : () => unawaited(_searchNavidrome()),
+        ),
+        onSubmitted: (_) => unawaited(_searchNavidrome()),
       ),
       SizedBox(height: 8),
       Row(
         children: <Widget>[
-          ElevatedButton.icon(
+          IconButton(
+            tooltip: tr("加载专辑"),
+            icon: const Icon(Icons.refresh),
             onPressed: _busy ? null : () => unawaited(_loadAlbums()),
-            icon: Icon(Icons.library_music_outlined),
-            label: Text(tr("加载专辑")),
           ),
           SizedBox(width: 8),
           _libraryGroupingBar(),
@@ -2207,21 +1975,17 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         ),
       ],
       Divider(),
-      Text(tr("专辑 {0} / {1} 张 · {2}", [albums.length, _albums.length, _currentServerName])),
+      Text(
+        tr("专辑 {0} / {1} 张 · {2}", [
+          albums.length,
+          _albums.length,
+          _currentServerName,
+        ]),
+      ),
       if (_albumNote.isNotEmpty) _infoCard(tr("专辑简介"), _albumNote),
       if (_artistBio.isNotEmpty) _infoCard(tr("艺人简介"), _artistBio),
       ..._albumCards(albums),
     ];
-  }
-
-  Widget _helpText(String key) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        tr(coreParamHelp[key] ?? ""),
-        style: const TextStyle(fontSize: 12, color: DorynthColors.text2),
-      ),
-    );
   }
 
   Future<void> _scanOutputDevices() async {
@@ -2451,6 +2215,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             .toList();
       });
     }
+
     if (!force && cached != null && metadataCache.isFresh(key)) {
       applyCache();
       _log("LMS 专辑 ${_lmsAlbums.length} 张（缓存）");
@@ -2493,6 +2258,54 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   /// Called once at startup for the persisted active library.
+  /// Applies the first-run wizard outcome: interface language, chosen library
+  /// and credentials. Server controllers are synced BEFORE saving so
+  /// _syncActiveServerFromControllers cannot wipe freshly written values with
+  /// empty fields, then the normal library loading flow takes over.
+  Future<void> _finishOnboarding(OnboardingOutcome r) async {
+    appLocaleNotifier.value = r.locale;
+    _settings.localeCode = r.locale.code;
+    switch (r.library) {
+      case "lms":
+        _settings
+          ..lmsHost = r.lmsHost
+          ..lmsPort = r.lmsPort.isEmpty ? "9000" : r.lmsPort
+          ..slimPort = r.lmsSlimPort.isEmpty ? "3483" : r.lmsSlimPort
+          ..lmsUser = r.lmsUser
+          ..lmsPassword = r.lmsPassword
+          ..activeLibrary = "lms";
+        _host.text = _settings.lmsHost;
+        _port.text = _settings.lmsPort;
+        _slim.text = _settings.slimPort;
+        _user.text = _settings.lmsUser;
+        _pass.text = _settings.lmsPassword;
+      case "navidrome":
+        _settings
+          ..navHost = r.navHost
+          ..navUser = r.navUser
+          ..navPassword = r.navPassword
+          ..navCredsPath = ""
+          ..activeLibrary = "navidrome"
+          ..activeServerId = "default";
+        _selectedServerKey = "default";
+        _loadActiveServerIntoControllers();
+      case "local":
+        _settings.activeLibrary = "local";
+    }
+    _settings.onboardingDone = true;
+    await _saveSettings();
+    if (!mounted) return;
+    setState(() {}); // swap the wizard out for the main UI
+    if (r.library == "lms") {
+      unawaited(_autoRestoreLibrary());
+    } else if (r.library == "local") {
+      if (r.localPath.isNotEmpty) await _addLocalRootPath(r.localPath);
+      await _switchLibrary("local");
+    } else {
+      unawaited(_switchLibrary("navidrome"));
+    }
+  }
+
   Future<void> _autoRestoreLibrary() async {
     if (_activeLibrary == "lms") {
       await _connect();
@@ -2761,10 +2574,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       await _audio?.pause();
       if (mounted) {
         setState(() {
-          _status = _status.copyWith(
-            mode: "pause",
-            position: _status.duration,
-          );
+          _status = _status.copyWith(mode: "pause", position: _status.duration);
         });
       }
       return;
@@ -2814,7 +2624,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     _visualSub ??= _audio!.visualizationStream.listen((packet) {
       final fft = packet.fftData;
       if (fft == null) return;
-      _spectrumBars.value = _navBarsSmoother.apply(spectrumBarsFromFft(fft, 32));
+      _spectrumBars.value = _navBarsSmoother.apply(
+        spectrumBarsFromFft(
+          fft,
+          32,
+          sampleRate: _audio?.engineSampleRate ?? 0,
+        ),
+      );
     });
     if (!mounted) return;
     setState(() {
@@ -2942,6 +2758,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         );
         if (path != null) _log("已预缓存下一首：${song.title}");
       }
+    } catch (e) {
+      _log("预缓存失败 ${e.toString().split("\n").first}");
     } finally {
       _prefetching = false;
     }
@@ -3129,7 +2947,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
 
     if (!quiet && mounted) setState(() => _busy = true);
     try {
-      final info = _navLastProbe ??
+      final info =
+          _navLastProbe ??
           await probeNavidrome(
             target,
             timeout: const Duration(seconds: 8),
@@ -3166,15 +2985,18 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         _songs = const <SongInfo>[];
         _navConnected = info.reachable;
         _navStatusText = info.reachable
-            ? tr("已连接 · {0} · {1} 张专辑", [info.version.isEmpty ? "未知版本" : info.version, albums.length])
+            ? tr("已连接 · {0} · {1} 张专辑", [
+                info.version.isEmpty ? "未知版本" : info.version,
+                albums.length,
+              ])
             : tr("未连接 · {0}", [info.statusText]);
       });
       if (force) {
         _navSyncError = !info.reachable
             ? tr("服务器不可达：{0}", [info.statusText])
             : albums.isEmpty
-                ? tr("服务器曲库为空")
-                : null;
+            ? tr("服务器曲库为空")
+            : null;
       }
       if (info.reachable && albums.isNotEmpty) {
         if (dorynthLibraryMirrorEnabled) {
@@ -3194,18 +3016,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             if (force) _navSyncError = tr("本地数据库写入失败：{0}", [detail]);
           }
         }
-        metadataCache.write(
-          albumKey,
-          albums.map((a) => a.toJson()).toList(),
-        );
-        metadataCache.write(
-          artistKey,
-          artists.map((a) => a.toJson()).toList(),
-        );
-        metadataCache.write(
-          genreKey,
-          genres.map((g) => g.toJson()).toList(),
-        );
+        metadataCache.write(albumKey, albums.map((a) => a.toJson()).toList());
+        metadataCache.write(artistKey, artists.map((a) => a.toJson()).toList());
+        metadataCache.write(genreKey, genres.map((g) => g.toJson()).toList());
       }
       if (mounted && dorynthLibraryMirrorEnabled && _navMirrorState != null) {
         setState(() => _navStatusText = librarySyncLabel(_navMirrorState));
@@ -3275,7 +3088,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         children: <Widget>[
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               letterSpacing: 2,
               fontWeight: FontWeight.w700,
@@ -3285,41 +3098,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           Text(
             body,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.6,
               color: DorynthColors.text2,
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _field(
-    String label,
-    TextEditingController controller, {
-    bool obscure = false,
-    void Function(String)? onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: TextField(
-        controller: controller,
-        obscureText: obscure,
-        onChanged: onChanged,
-        style: const TextStyle(fontSize: 13, color: DorynthColors.text),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(fontSize: 12, color: DorynthColors.text2),
-          floatingLabelStyle:
-              const TextStyle(fontSize: 11, color: DorynthColors.primary),
-          border: const OutlineInputBorder(),
-          focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: DorynthColors.primary),
-          ),
-          isDense: true,
-        ),
       ),
     );
   }
@@ -3341,8 +3126,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.high_quality_outlined,
-                  size: 12, color: DorynthColors.primary),
+              Icon(
+                Icons.high_quality_outlined,
+                size: 12,
+                color: DorynthColors.primary,
+              ),
               SizedBox(width: 5),
               Text(
                 tr("当前播放效果"),
@@ -3355,7 +3143,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 2),
-          if (isLms) ..._lmsQualityWidgets(device) else ...<Widget>[
+          if (isLms)
+            ..._lmsQualityWidgets(device)
+          else ...<Widget>[
             for (final line in navQualityRows(
               _audio?.outputInfo() ?? const NavOutputInfo(),
               audio,
@@ -3366,10 +3156,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   line,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: DorynthColors.text2,
-                  ),
+                  style: TextStyle(fontSize: 11, color: DorynthColors.text2),
                 ),
               ),
             if (_activeLibrary == "local")
@@ -3379,10 +3166,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   tr("本地文件通过 SoLoud/miniaudio 走系统混音器，其他应用仍可发声；当前为非独占播放。"),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: DorynthColors.text3,
-                  ),
+                  style: TextStyle(fontSize: 11, color: DorynthColors.text3),
                 ),
               ),
             Padding(
@@ -3391,10 +3175,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 tr("均衡器：{0}", [_eqStatusText()]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: DorynthColors.text2,
-                ),
+                style: TextStyle(fontSize: 11, color: DorynthColors.text2),
               ),
             ),
             if (_settings.navVisualization) ...<Widget>[
@@ -3422,6 +3203,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   }
 
   Future<void> _playSong(SongInfo song) async {
+    _resetSeekDrag();
     if (_activeLibrary == "local") {
       await _playLocalSong(song);
     } else if (_isClientStream) {
@@ -3456,11 +3238,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final navTarget = _navidromeTarget();
     final playlists = isLms
         ? (lmsTarget == null
-            ? const <PlaylistInfo>[]
-            : await fetchLmsPlaylists(lmsTarget, onError: _log))
+              ? const <PlaylistInfo>[]
+              : await fetchLmsPlaylists(lmsTarget, onError: _log))
         : (navTarget == null
-            ? const <PlaylistInfo>[]
-            : await fetchNavidromePlaylists(navTarget, onError: _log));
+              ? const <PlaylistInfo>[]
+              : await fetchNavidromePlaylists(navTarget, onError: _log));
     if (!mounted) return;
     if (playlists.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3474,7 +3256,12 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromSize(
-        Rect.fromLTWH(details.globalPosition.dx, details.globalPosition.dy, 0, 0),
+        Rect.fromLTWH(
+          details.globalPosition.dx,
+          details.globalPosition.dy,
+          0,
+          0,
+        ),
         MediaQuery.of(context).size,
       ),
       color: DorynthColors.surface,
@@ -3486,7 +3273,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
               constraints: const BoxConstraints(maxWidth: 260),
               child: Row(
                 children: <Widget>[
-                  const Icon(
+                  Icon(
                     Icons.playlist_play,
                     size: 16,
                     color: DorynthColors.primary,
@@ -3496,13 +3283,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                     child: Text(
                       pl.name,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: DorynthColors.text),
+                      style: TextStyle(color: DorynthColors.text),
                     ),
                   ),
                   if (pl.songCount > 0)
                     Text(
                       "${pl.songCount}",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: DorynthColors.text3,
                       ),
@@ -3522,15 +3309,19 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     if (picked == null) return;
     final entries = isLms
         ? (lmsTarget == null
-            ? const <PlaylistEntry>[]
-            : await fetchLmsPlaylistTracks(lmsTarget, picked.id, onError: _log))
+              ? const <PlaylistEntry>[]
+              : await fetchLmsPlaylistTracks(
+                  lmsTarget,
+                  picked.id,
+                  onError: _log,
+                ))
         : (navTarget == null
-            ? const <PlaylistEntry>[]
-            : await fetchNavidromePlaylistTracks(
-                navTarget,
-                picked.id,
-                onError: _log,
-              ));
+              ? const <PlaylistEntry>[]
+              : await fetchNavidromePlaylistTracks(
+                  navTarget,
+                  picked.id,
+                  onError: _log,
+                ));
     if (!mounted) return;
     final songs = entries.map((e) => e.song).toList(growable: false);
     if (songs.isEmpty) {
@@ -3564,16 +3355,21 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final navTarget = _navidromeTarget();
     final playlists = isLms
         ? (lmsTarget == null
-            ? const <PlaylistInfo>[]
-            : await fetchLmsPlaylists(lmsTarget, onError: _log))
+              ? const <PlaylistInfo>[]
+              : await fetchLmsPlaylists(lmsTarget, onError: _log))
         : (navTarget == null
-            ? const <PlaylistInfo>[]
-            : await fetchNavidromePlaylists(navTarget, onError: _log));
+              ? const <PlaylistInfo>[]
+              : await fetchNavidromePlaylists(navTarget, onError: _log));
     if (!mounted) return;
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromSize(
-        Rect.fromLTWH(details.globalPosition.dx, details.globalPosition.dy, 0, 0),
+        Rect.fromLTWH(
+          details.globalPosition.dx,
+          details.globalPosition.dy,
+          0,
+          0,
+        ),
         MediaQuery.of(context).size,
       ),
       items: <PopupMenuEntry<String>>[
@@ -3593,10 +3389,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: DorynthColors.surface,
-          title: Text(
-            tr("新建歌单"),
-            style: TextStyle(color: DorynthColors.text),
-          ),
+          title: Text(tr("新建歌单"), style: TextStyle(color: DorynthColors.text)),
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -3646,7 +3439,12 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromSize(
-        Rect.fromLTWH(details.globalPosition.dx, details.globalPosition.dy, 0, 0),
+        Rect.fromLTWH(
+          details.globalPosition.dx,
+          details.globalPosition.dy,
+          0,
+          0,
+        ),
         MediaQuery.of(context).size,
       ),
       items: <PopupMenuEntry<String>>[
@@ -3699,9 +3497,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     } else {
       final target = _target;
       if (target != null) {
-        info.addAll(
-          await fetchLmsTrackInfo(target, song.id, onError: _log),
-        );
+        info.addAll(await fetchLmsTrackInfo(target, song.id, onError: _log));
       }
     }
     if (!mounted) return;
@@ -3725,33 +3521,36 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       child: Material(
         color: Colors.transparent,
         child: ListTile(
-        dense: true,
-        selected: active,
-        selectedTileColor: Color(0x26E3A45A),
-        leading: leading,
-        title: Text(song.title),
-        subtitle: subtitle ?? Text(song.artist.isEmpty ? tr("未知艺人") : song.artist),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            IconButton(
-              icon: Icon(
-                _isFavorite(song) ? Icons.favorite : Icons.favorite_border,
-                size: 17,
-                color: _isFavorite(song)
-                    ? DorynthColors.gold
-                    : DorynthColors.text3,
+          dense: true,
+          selected: active,
+          selectedTileColor: Color(0x26E3A45A),
+          leading: leading,
+          title: Text(song.title),
+          subtitle:
+              subtitle ?? Text(song.artist.isEmpty ? tr("未知艺人") : song.artist),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              IconButton(
+                icon: Icon(
+                  _isFavorite(song) ? Icons.favorite : Icons.favorite_border,
+                  size: 17,
+                  color: _isFavorite(song)
+                      ? DorynthColors.gold
+                      : DorynthColors.text3,
+                ),
+                tooltip: _isFavorite(song) ? tr("取消收藏") : tr("收藏到我的收藏"),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 30,
+                  height: 30,
+                ),
+                onPressed: () => unawaited(_toggleFavorite(song)),
               ),
-              tooltip: _isFavorite(song) ? tr("取消收藏") : tr("收藏到我的收藏"),
-              padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints.tightFor(width: 30, height: 30),
-              onPressed: () => unawaited(_toggleFavorite(song)),
-            ),
-            trailing,
-          ],
-        ),
-        onTap: onTap,
+              trailing,
+            ],
+          ),
+          onTap: onTap,
         ),
       ),
     );
@@ -3874,7 +3673,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           SnackBar(
             content: Text(
               changed
-                  ? tr("已从 {0} 补全资料", [data.source.isEmpty ? "网络" : data.source])
+                  ? tr("已从 {0} 补全资料", [
+                      data.source.isEmpty ? "网络" : data.source,
+                    ])
                   : tr("没有发现可补全的新资料"),
             ),
             duration: const Duration(milliseconds: 1600),
@@ -3921,7 +3722,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           ? tr("本地歌词 · {0}", [localLyric["source"] ?? "已下载"])
           : result.source;
       _lyricRawText = localLyric?["raw"] ?? "";
-      _lyricCacheKey = lyricCacheKey(_status.title, _status.artist, _status.album);
+      _lyricCacheKey = lyricCacheKey(
+        _status.title,
+        _status.artist,
+        _status.album,
+      );
     });
   }
 
@@ -3966,19 +3771,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   width: 68,
                   child: Text(
                     tr(_infoLabels[e.key] ?? e.key),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: DorynthColors.text3,
-                    ),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text3),
                   ),
                 ),
                 Expanded(
                   child: Text(
                     e.value,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: DorynthColors.text,
-                    ),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text),
                   ),
                 ),
               ],
@@ -4055,7 +3854,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       durationText: formatDuration(_status.duration),
       volumeControls: Row(
         children: <Widget>[
-          const Icon(Icons.volume_down, size: 15, color: DorynthColors.text3),
+          Icon(Icons.volume_down, size: 15, color: DorynthColors.text3),
           Expanded(
             child: Slider(
               value: _volume.toDouble(),
@@ -4114,10 +3913,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   Future<void> _enterFullscreen() async {
     _setFocusMode(false);
     try {
-      await _windowChannel.invokeMethod(
-        "setFullScreen",
-        <String, dynamic>{"enabled": true},
-      );
+      await _windowChannel.invokeMethod("setFullScreen", <String, dynamic>{
+        "enabled": true,
+      });
     } catch (e) {
       _log("进入全屏失败 $e");
     }
@@ -4136,10 +3934,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     try {
-      await _windowChannel.invokeMethod(
-        "setFullScreen",
-        <String, dynamic>{"enabled": false},
-      );
+      await _windowChannel.invokeMethod("setFullScreen", <String, dynamic>{
+        "enabled": false,
+      });
     } catch (_) {}
   }
 
@@ -4156,8 +3953,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             width: size,
             height: size,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                Icon(Icons.album, size: size * 0.55),
+            errorBuilder: (_, __, ___) => Icon(Icons.album, size: size * 0.55),
           ),
         );
       }
@@ -4168,12 +3964,15 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         return ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Image(
-            image: LmsCoverImage(target: target, coverId: cid, size: size.toInt()),
+            image: LmsCoverImage(
+              target: target,
+              coverId: cid,
+              size: size.toInt(),
+            ),
             width: size,
             height: size,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                Icon(Icons.album, size: size * 0.55),
+            errorBuilder: (_, __, ___) => Icon(Icons.album, size: size * 0.55),
           ),
         );
       }
@@ -4203,7 +4002,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           active: song.id == _status.trackId,
           leading: Text(
             song.trackText.isEmpty ? "${i + 1}" : song.trackText,
-            style: const TextStyle(fontSize: 11, color: DorynthColors.text3),
+            style: TextStyle(fontSize: 11, color: DorynthColors.text3),
           ),
           subtitle: Text(
             song.metaText.isEmpty ? song.artist : song.metaText,
@@ -4211,7 +4010,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           ),
           trailing: Text(
             formatDuration(song.duration),
-            style: const TextStyle(fontSize: 11, color: DorynthColors.text3),
+            style: TextStyle(fontSize: 11, color: DorynthColors.text3),
           ),
           onTap: () {
             final handler = onTap;
@@ -4267,7 +4066,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: const <Widget>[
+                    children: <Widget>[
                       Icon(
                         Icons.playlist_play,
                         size: 15,
@@ -4343,8 +4142,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 icon: Icon(Icons.close, size: 16),
                 tooltip: tr("关闭列表"),
                 padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints.tightFor(width: 26, height: 26),
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
                 onPressed: () => setState(() => _queuePanelOpen = false),
               ),
             ),
@@ -4421,16 +4222,13 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                 _status.title.isEmpty ? tr("未播放") : _status.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: DorynthColors.text),
+                style: TextStyle(fontSize: 12, color: DorynthColors.text),
               ),
               Text(
                 _status.artist,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: DorynthColors.text3,
-                ),
+                style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
             ],
           );
@@ -4466,10 +4264,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                     fmt,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: DorynthColors.text3,
-                    ),
+                    style: TextStyle(fontSize: 11, color: DorynthColors.text3),
                   ),
                 ),
                 cover,
@@ -4487,8 +4282,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                       Row(
                         children: <Widget>[
                           Text(
-                            formatDuration(_status.position),
-                            style: const TextStyle(
+                            formatDuration(_displayPositionSeconds()),
+                            style: TextStyle(
                               fontSize: 11,
                               color: DorynthColors.text3,
                             ),
@@ -4496,7 +4291,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                           const Spacer(),
                           Text(
                             formatDuration(_status.duration),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: DorynthColors.text3,
                             ),
@@ -4521,8 +4316,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                         ),
                         tooltip: tr("播放队列"),
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints.tightFor(width: 30, height: 30),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 30,
+                          height: 30,
+                        ),
                         onPressed: () =>
                             setState(() => _queuePanelOpen = !_queuePanelOpen),
                       ),
@@ -4530,8 +4327,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                         icon: Icon(Icons.lyrics_outlined, size: 18),
                         tooltip: tr("打开播放器查看歌词"),
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints.tightFor(width: 30, height: 30),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 30,
+                          height: 30,
+                        ),
                         onPressed: _openPlayerPage,
                       ),
                       const SizedBox(width: 4),
@@ -4563,14 +4362,14 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
         children: <Widget>[
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
               color: DorynthColors.text,
             ),
           ),
           const SizedBox(height: 6),
-          const Divider(color: DorynthColors.line, height: 1),
+          Divider(color: DorynthColors.line, height: 1),
           const SizedBox(height: 6),
           Expanded(child: body),
         ],
@@ -4650,8 +4449,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       _lastLyricScrollIndex = -1;
       _lyricSource = picked.source;
       _lyricRawText = picked.raw;
-      _lyricCacheKey =
-          lyricCacheKey(_status.title, _status.artist, _status.album);
+      _lyricCacheKey = lyricCacheKey(
+        _status.title,
+        _status.artist,
+        _status.album,
+      );
       _lyricOffsetMs = 0;
     });
     _log("更换歌词：${picked.source} ${lines.length} 行（点「下载歌词」可保存）");
@@ -4661,9 +4463,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
   /// written to disk unless the listener asks for it.
   Future<void> _downloadCurrentLyric() async {
     if (_lyricRawText.trim().isEmpty || _lyricCacheKey.isEmpty) return;
-    final source = _lyricSource.startsWith("本地歌词")
-        ? tr("已下载歌词")
-        : _lyricSource;
+    final source = _lyricSource.startsWith("本地歌词") ? tr("已下载歌词") : _lyricSource;
     lyricCache.write(_lyricCacheKey, _lyricRawText, source);
     final stats = lyricCache.stats();
     if (!mounted) return;
@@ -4780,7 +4580,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           SizedBox(height: 10),
           Text(
             bio.isEmpty ? tr("暂无歌手介绍") : bio,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.6,
               color: DorynthColors.text2,
@@ -4827,7 +4627,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           SizedBox(height: 6),
           Text(
             note.isEmpty ? tr("暂无专辑介绍") : note,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               height: 1.6,
               color: DorynthColors.text2,
@@ -4844,11 +4644,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     // Queue first: it is the panel users open most often while listening.
     if (_showQueue) panels.add(_panelShell(tr("播放队列"), _queuePanelBody()));
     if (_showLyrics) {
-      panels.add(
-        _panelShell(tr("歌词"), _lyricsPanelBody()),
-      );
+      panels.add(_panelShell(tr("歌词"), _lyricsPanelBody()));
     }
-    if (_showArtistInfo) panels.add(_panelShell(tr("歌手信息"), _artistPanelBody()));
+    if (_showArtistInfo) {
+      panels.add(_panelShell(tr("歌手信息"), _artistPanelBody()));
+    }
     if (_showAlbumInfo) panels.add(_panelShell(tr("专辑信息"), _albumPanelBody()));
     if (panels.isEmpty) {
       return Center(
@@ -4927,16 +4727,36 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _smallToggle(Icons.queue_music, tr("播放列表"), _showQueue,
-            () => setState(() => _showQueue = !_showQueue)),
-        _smallToggle(Icons.lyrics, tr("歌词"), _showLyrics,
-            () => setState(() => _showLyrics = !_showLyrics)),
-        _smallToggle(Icons.person_outline, tr("歌手信息"), _showArtistInfo,
-            () => setState(() => _showArtistInfo = !_showArtistInfo)),
-        _smallToggle(Icons.album, tr("专辑信息"), _showAlbumInfo,
-            () => setState(() => _showAlbumInfo = !_showAlbumInfo)),
-        _smallToggle(Icons.info_outline, tr("曲目资料"), _showTrackInfo,
-            () => setState(() => _showTrackInfo = !_showTrackInfo)),
+        _smallToggle(
+          Icons.queue_music,
+          tr("播放列表"),
+          _showQueue,
+          () => setState(() => _showQueue = !_showQueue),
+        ),
+        _smallToggle(
+          Icons.lyrics,
+          tr("歌词"),
+          _showLyrics,
+          () => setState(() => _showLyrics = !_showLyrics),
+        ),
+        _smallToggle(
+          Icons.person_outline,
+          tr("歌手信息"),
+          _showArtistInfo,
+          () => setState(() => _showArtistInfo = !_showArtistInfo),
+        ),
+        _smallToggle(
+          Icons.album,
+          tr("专辑信息"),
+          _showAlbumInfo,
+          () => setState(() => _showAlbumInfo = !_showAlbumInfo),
+        ),
+        _smallToggle(
+          Icons.info_outline,
+          tr("曲目资料"),
+          _showTrackInfo,
+          () => setState(() => _showTrackInfo = !_showTrackInfo),
+        ),
         _smallSpectrumToggle(),
       ],
     );
@@ -4958,8 +4778,10 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
           child: Column(
             children: <Widget>[
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: <Widget>[
                     TextButton.icon(
@@ -4999,9 +4821,8 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                             Text(
                               _status.title.isEmpty ? tr("未播放") : _status.title,
                               textAlign: TextAlign.center,
-                              style: DorynthType.displayOf(24).copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: DorynthType.displayOf(24)
+                                  .copyWith(fontWeight: FontWeight.w600),
                             ),
                             SizedBox(height: 4),
                             Text(
@@ -5009,7 +4830,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                                   ? ""
                                   : tr("艺人 · {0}", [_status.artist]),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: DorynthColors.text2,
                               ),
@@ -5017,7 +4838,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                             Text(
                               _status.album.isEmpty ? "" : _status.album,
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: DorynthColors.text3,
                               ),
@@ -5025,13 +4846,14 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                             const SizedBox(height: 10),
                             _progressSlider(),
                             Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               child: Row(
                                 children: <Widget>[
                                   Text(
-                                    formatDuration(_status.position),
-                                    style: const TextStyle(
+                                    formatDuration(_displayPositionSeconds()),
+                                    style: TextStyle(
                                       fontSize: 11,
                                       color: DorynthColors.text2,
                                     ),
@@ -5039,7 +4861,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                                   const Spacer(),
                                   Text(
                                     formatDuration(_status.duration),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       color: DorynthColors.text2,
                                     ),
@@ -5052,8 +4874,11 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                             const SizedBox(height: 10),
                             Row(
                               children: <Widget>[
-                                const Icon(Icons.volume_down,
-                                    size: 16, color: DorynthColors.text3),
+                                Icon(
+                                  Icons.volume_down,
+                                  size: 16,
+                                  color: DorynthColors.text3,
+                                ),
                                 Expanded(
                                   child: Slider(
                                     value: _volume.toDouble(),
@@ -5078,9 +4903,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
                     ),
                     if (openPanelCount > 0) ...<Widget>[
                       const SizedBox(width: 14),
-                      Expanded(
-                        child: _immersivePanels(),
-                      ),
+                      Expanded(child: _immersivePanels()),
                     ],
                   ],
                 ),
@@ -5088,355 +4911,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             ],
           ),
         ),
-        Positioned(
-          right: 16,
-          bottom: 12,
-          child: _panelToggleRow(),
-        ),
+        Positioned(right: 16, bottom: 12, child: _panelToggleRow()),
       ],
     );
-  }
-
-  Widget _logDrawer() {
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          children: <Widget>[
-            ListTile(
-              title: Text(tr("运行日志")),
-              trailing: TextButton(
-                onPressed: () => _logs.value = <String>[],
-                child: Text(tr("清空")),
-              ),
-            ),
-            Expanded(
-              child: ValueListenableBuilder<List<String>>(
-                valueListenable: _logs,
-                builder: (context, entries, _) => ListView.builder(
-                  itemCount: entries.length,
-                  itemBuilder: (context, i) => Text(
-                    entries[entries.length - 1 - i],
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontFamily: "monospace",
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _settingsScreen({int initialTab = 0}) {
-    return ValueListenableBuilder<AppLocale>(
-      valueListenable: appLocaleNotifier,
-      builder: (context, locale, _) => ValueListenableBuilder<int>(
-        valueListenable: _settingsRevision,
-        builder: (context, revision, _) =>
-            _settingsScreenBody(initialTab: initialTab),
-      ),
-    );
-  }
-
-  Widget _settingsScreenBody({int initialTab = 0}) {
-    return DefaultTabController(
-      length: 6,
-      initialIndex: initialTab < 0 ? 0 : (initialTab > 5 ? 5 : initialTab),
-      child: Scaffold(
-        key: _settingsScaffoldKey,
-        appBar: AppBar(
-          leadingWidth: 92,
-          leading: dorynthBackLeading(),
-          titleSpacing: 0,
-          title: Text(tr("设置"), style: DorynthType.displayOf(17)),
-          bottom: TabBar(
-            tabs: <Widget>[
-              Tab(text: tr("服务器")),
-              Tab(text: tr("音质")),
-              Tab(text: tr("缓存")),
-              Tab(text: tr("关于")),
-              Tab(text: tr("语言")),
-              Tab(text: tr("帮助")),
-            ],
-          ),
-          actions: <Widget>[
-            IconButton(
-              icon: Icon(Icons.article_outlined),
-              tooltip: tr("日志"),
-              onPressed: () => _settingsScaffoldKey.currentState?.openEndDrawer(),
-            ),
-          ],
-        ),
-        endDrawer: _logDrawer(),
-        body: TabBarView(
-          children: <Widget>[
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _serverSettingsWidgets(),
-              ),
-            ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _dspSettingsWidgets(),
-              ),
-            ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _cacheWidgets(),
-              ),
-            ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _aboutWidgets(),
-              ),
-            ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _generalWidgets(),
-              ),
-            ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _helpWidgets(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Multi-room synchronized playback controls (LMS sync groups).
-  Widget _multiroomSyncWidget() {
-    return ValueListenableBuilder<int>(
-      valueListenable: _syncRevision,
-      builder: (context, revision, _) {
-        final isLms = _activeLibrary == "lms";
-        final others = _onlinePlayers.where((p) => p.id != _playerId).toList();
-        return DorynthGlassPanel(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(Icons.speaker_group_outlined,
-                        size: 18, color: DorynthColors.primary),
-                    SizedBox(width: 8),
-                    Text(tr("多房间同步播放"), style: DorynthType.displayOf(15)),
-                    if (_syncGroups.isNotEmpty)
-                      Text(tr("{0} 组", [_syncGroups.length]),
-                          style: TextStyle(fontSize: 11, color: DorynthColors.text3)),
-                    Spacer(),
-                    OutlinedButton.icon(
-                      onPressed: (_busy || _syncBusy || !isLms)
-                          ? null
-                          : () => unawaited(_refreshSyncState()),
-                      icon: Icon(Icons.refresh, size: 14),
-                      label: Text(tr("刷新")),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Text(
-                  !isLms
-                      ? tr("同步播放仅适用于 LMS 模式。请先切到 LMS 曲库并连接。")
-                      : (_playerId == null
-                          ? tr("尚未连接 LMS 播放器，连接后即可选择同步。")
-                          : tr("勾选其它播放器加入同步组，主播放器播放时全组同步出声。")),
-                  style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-                ),
-                if (isLms && _playerId != null) ...<Widget>[
-                  SizedBox(height: 8),
-                  if (others.isEmpty)
-                    Text(tr("没有检测到其它在线播放器。"),
-                        style: TextStyle(fontSize: 12, color: DorynthColors.text2)),
-                  ...others.map((peer) {
-                    final synced = _mySyncPeers.contains(peer.id);
-                    return CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: synced,
-                      onChanged: _syncBusy
-                          ? null
-                          : (_) => unawaited(_toggleSyncPeer(peer)),
-                      title: Text(peer.name,
-                          style: TextStyle(fontSize: 13)),
-                      subtitle: Text(
-                        synced ? tr("已同步") : (peer.connected ? tr("在线") : tr("离线")),
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: synced
-                                ? DorynthColors.primary
-                                : DorynthColors.text3),
-                      ),
-                      secondary: Icon(
-                        synced ? Icons.link : Icons.link_off,
-                        size: 18,
-                        color: synced ? DorynthColors.primary : DorynthColors.text3,
-                      ),
-                    );
-                  }),
-                  if (_mySyncPeers.isNotEmpty)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: _syncBusy ? null : () => unawaited(_unsyncAllPeers()),
-                        icon: Icon(Icons.link_off, size: 15),
-                        label: Text(tr("解散同步组")),
-                      ),
-                    ),
-                  if (_syncBusy) const LinearProgressIndicator(minHeight: 2),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _statusRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: <Widget>[
-          SizedBox(width: 90, child: Text("$label：")),
-          Expanded(child: Text(value)),
-        ],
-      ),
-    );
-  }
-
-  /// Navidrome/SoLoud output configuration. Shown on the server tab for both
-  /// tracks so users can find it next to the existing LMS device setting.
-  List<Widget> _navAudioSettingsWidgets() {
-    final devices = _navDevices;
-    final selected = _settings.navOutputDevice;
-    final rates = <int>[44100, 48000, 96000, 192000];
-    return <Widget>[
-      Text(
-        tr("Navidrome 输出与音质"),
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      SizedBox(height: 6),
-      Row(
-        children: <Widget>[
-          SizedBox(
-            width: 90,
-            child: Text(tr("输出设备")),
-          ),
-          Expanded(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: devices.contains(selected) ? selected : "",
-              items: <DropdownMenuItem<String>>[
-                DropdownMenuItem<String>(
-                  value: "",
-                  child: Text(tr("系统默认输出")),
-                ),
-                for (final name in devices)
-                  DropdownMenuItem<String>(value: name, child: Text(name)),
-              ],
-              onChanged: (value) async {
-                if (value == null) return;
-                final ok = await _audio?.setOutputDevice(value) ?? true;
-                if (!mounted) return;
-                if (!ok) {
-                  _log("无法切换到输出设备 $value，已保留原设置");
-                  return;
-                }
-                _applySetting(() => _settings.navOutputDevice = value);
-                await _saveSettings();
-              },
-            ),
-          ),
-          SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: () => unawaited(_scanNavDevices()),
-            icon: Icon(Icons.refresh, size: 14),
-            label: Text(tr("扫描")),
-          ),
-        ],
-      ),
-      Row(
-        children: <Widget>[
-          SizedBox(width: 90, child: Text(tr("引擎采样率"))),
-          Expanded(
-            child: DropdownButton<int>(
-              isExpanded: true,
-              value: rates.contains(_settings.navEngineSampleRate)
-                  ? _settings.navEngineSampleRate
-                  : 44100,
-              items: <DropdownMenuItem<int>>[
-                for (final rate in rates)
-                  DropdownMenuItem<int>(
-                    value: rate,
-                    child: Text("$rate Hz"),
-                  ),
-              ],
-              onChanged: (value) async {
-                if (value == null) return;
-                _applySetting(() => _settings.navEngineSampleRate = value);
-                _audio?.configureOutput(sampleRate: value);
-                await _saveSettings();
-              },
-            ),
-          ),
-        ],
-      ),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr("Navidrome 实时频谱")),
-        subtitle: Text(
-          tr("仅作用于当前 Navidrome 播放链路；在「音质」页或播放器实时频谱入口查看。"),
-        ),
-        value: _settings.navVisualization,
-        onChanged: (value) async {
-          _applySetting(() => _settings.navVisualization = value);
-          _audio?.setVisualization(value);
-          if (!value) _spectrumBars.value = const <double>[];
-          await _saveSettings();
-        },
-      ),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr("按源采样率重建（实验）")),
-        subtitle: Text(
-          tr("切歌时按曲目采样率重建引擎；尚未经 DAC 实测，不保证无 SRC。"),
-        ),
-        value: _settings.navMatchSourceRate,
-        onChanged: (value) async {
-          _applySetting(() => _settings.navMatchSourceRate = value);
-          _audio?.configureOutput(matchSourceRate: value);
-          await _saveSettings();
-        },
-      ),
-      ..._eqSummaryWidgets(),
-      Text(
-        tr("Navidrome 经 SoLoud 走系统混音器，其他应用仍可发声；这不是 Audirvana 式设备独占。"),
-        style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-      ),
-      const Divider(),
-    ];
   }
 
   Future<void> _scanNavDevices() async {
@@ -5446,385 +4923,14 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     _log("扫描到 ${names.length} 个 Navidrome 输出设备");
   }
 
-  List<Widget> _serverSettingsWidgets() {
-    return <Widget>[
-      Text(
-        tr("音乐服务器"),
-        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-      ),
-      SizedBox(height: 8),
-      ..._serverListWidgets(),
-      Divider(),
-      ..._serverDetailWidgets(),
-      if (_busy) LinearProgressIndicator(),
-      Divider(),
-      _statusRow(tr("LMS 版本"), _lmsVersion),
-      _statusRow(
-        tr("播放器数量"),
-        _playerCount < 0 ? "-" : "$_playerCount",
-      ),
-      SizedBox(height: 6),
-      _multiroomSyncWidget(),
-      _statusRow(tr("核心状态"), _coreStatus),
-      _statusRow(tr("OpenSubsonic 状态"), _navStatusText),
-      _statusRow(
-        tr("当前曲库"),
-        _activeLibrary == "lms"
-            ? "LMS"
-            : (_activeLibrary == "local"
-                ? "本地音乐"
-                : "OpenSubsonic · $_currentServerName"),
-      ),
-      SizedBox(height: 12),
-      Text(
-        tr("服务器列表可切换/添加/修改/删除；输出设备、DSP 与频谱在独立的「音质」标签页。"),
-        style: TextStyle(fontSize: 12, color: DorynthColors.text3),
-      ),
-      Divider(),
-      Row(
-        children: <Widget>[
-          Text(
-            tr("歌词服务器（自定义）"),
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          Spacer(),
-          OutlinedButton.icon(
-            onPressed: () => unawaited(_showLyricServerDialog()),
-            icon: Icon(Icons.add, size: 16),
-            label: Text(tr("添加")),
-          ),
-        ],
-      ),
-      Text(
-        tr("默认只从音乐服务器读取歌词；歌词区点「更换歌词」时才搜索内置 QQ / 网易云 / 酷狗与下列自定义源。"),
-        style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-      ),
-      ..._lyricServerWidgets(),
-    ];
-  }
-
-  Widget _audioDiagnosticScreen() {
-    return ValueListenableBuilder<int>(
-      valueListenable: _settingsRevision,
-      builder: (context, revision, _) => Scaffold(
-        appBar: AppBar(
-          leading: dorynthBackLeading(),
-          title: Text(tr("音频链路诊断"), style: DorynthType.displayOf(17)),
-          actions: <Widget>[
-            IconButton(
-              icon: Icon(Icons.refresh),
-              tooltip: tr("重新诊断"),
-              onPressed: _runAudioDiagnostic,
-            ),
-          ],
-        ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 720),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    tr("USB DAC 原始数据流验证"),
-                    style: DorynthType.displayOf(20),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    tr("诊断依据：squeezelite 的 -a <延迟>:0 禁止 macOS 重采样，-o 指定 USB DAC，并比对核心日志里锁定的采样率与曲目原始采样率。"),
-                    style: TextStyle(fontSize: 12, color: DorynthColors.text2, height: 1.6),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    lmsExclusiveBoundary,
-                    style: TextStyle(fontSize: 11, color: DorynthColors.text3, height: 1.5),
-                  ),
-                  SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      ElevatedButton.icon(
-                        onPressed: _runAudioDiagnostic,
-                        icon: Icon(Icons.play_arrow),
-                        label: Text(tr("运行诊断")),
-                      ),
-                      SizedBox(width: 10),
-                      OutlinedButton.icon(
-                        onPressed: _audioDiagnostic == null ? null : _exportAudioDiagnostic,
-                        icon: Icon(Icons.save_alt_outlined),
-                        label: Text(tr("导出报告")),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 16),
-                  if (_audioDiagnostic == null)
-                    Text(tr("点击「运行诊断」开始。"),
-                        style: TextStyle(fontSize: 13, color: DorynthColors.text3))
-                  else ...<Widget>[
-                    DorynthGlassPanel(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(_audioDiagnostic!.verdict,
-                                style: DorynthType.displayOf(16).copyWith(
-                                    color: _audioDiagnostic!.score >= 85
-                                        ? DorynthColors.primary
-                                        : DorynthColors.gold)),
-                            SizedBox(height: 4),
-                            Text(tr("可信度 {0} / 100", [_audioDiagnostic!.score]),
-                                style: const TextStyle(
-                                    fontSize: 12, color: DorynthColors.text2)),
-                            const SizedBox(height: 10),
-                            LinearProgressIndicator(
-                              value: _audioDiagnostic!.score / 100,
-                              minHeight: 4,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ..._audioDiagnostic!.checks.map((c) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Icon(
-                                c.ok ? Icons.check_circle : Icons.warning_amber_rounded,
-                                size: 18,
-                                color: c.ok ? DorynthColors.primary : DorynthColors.gold,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Text("${c.label} · ${c.mark}",
-                                        style: const TextStyle(
-                                            fontSize: 13, fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 2),
-                                    Text(c.detail,
-                                        style: const TextStyle(
-                                            fontSize: 12, color: DorynthColors.text2, height: 1.5)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        )),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      color: DorynthColors.surface2,
-                      child: SelectableText(
-                        _audioDiagnostic!.reportText,
-                        style: const TextStyle(
-                            fontSize: 11, fontFamily: "monospace", height: 1.5),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _aboutWidgets() {
-    final aboutText = TextStyle(
-      fontSize: 12,
-      height: 1.65,
-      color: DorynthColors.text2,
-    );
-    final content = <Widget>[
-      Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Text("DORYNTH", style: DorynthType.wordmark),
-      ),
-      Text(tr("听音室里的音乐播放器"), style: DorynthType.displayOf(20)),
-      SizedBox(height: 4),
-      Text(
-        tr("一个专注于本地曲库与网络音乐服务器的桌面播放终端。"),
-        style: aboutText,
-      ),
-      Divider(height: 28),
-      _statusRow(tr("版本"), _appCurrent),
-      _statusRow(tr("构建"), _readBuildNumber()),
-      _statusRow(tr("平台"), "macOS · Flutter"),
-      _statusRow(tr("音乐服务器"), "LMS / Navidrome（Subsonic） / 本地音乐"),
-      _statusRow(tr("项目主页"), "github.com/songboxiang/dorynth"),
-      Divider(height: 28),
-      Text(tr("版权"), style: DorynthType.displayOf(15)),
-      SizedBox(height: 6),
-      Text(tr("© 2026 Dorynth. 保留所有权利。"), style: aboutText),
-      Text(
-        tr("本软件按“原样”提供，不提供任何明示或暗示的保证。"),
-        style: aboutText,
-      ),
-      SizedBox(height: 18),
-      Text(tr("致谢"), style: DorynthType.displayOf(15)),
-      SizedBox(height: 6),
-      Text(
-        tr("感谢 LMS、Navidrome、squeezelite 与 Flutter 开源社区。"),
-        style: aboutText,
-      ),
-      Divider(height: 28),
-      Text(tr("音频链路诊断"), style: DorynthType.displayOf(15)),
-      SizedBox(height: 6),
-      Text(
-        tr("验证送到 USB DAC 的数据是否为绕过 macOS 重采样的原始格式（bit-perfect）。"),
-        style: aboutText,
-      ),
-      SizedBox(height: 8),
-      Builder(
-        builder: (ctx) => ElevatedButton.icon(
-          onPressed: () => Navigator.of(ctx).push(
-            MaterialPageRoute<void>(builder: (_) => _audioDiagnosticScreen()),
-          ),
-          icon: Icon(Icons.graphic_eq_outlined),
-          label: Text(tr("打开音频诊断")),
-        ),
-      ),
-      ..._supportWidgets(),
-      Text(tr("升级与更新"), style: DorynthType.displayOf(15)),
-      const SizedBox(height: 6),
-      ..._upgradeWidgets(),
-    ];
-    return <Widget>[
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 660),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: content,
-          ),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _upgradeWidgets() {
-    return <Widget>[
-      _actionFeedbackWidget(),
-      Text(tr("主体（程序）"), style: TextStyle(fontWeight: FontWeight.bold)),
-      _statusRow(tr("检查状态"), _appCheckText),
-      _statusRow(tr("当前版本"), _appCurrent),
-      _statusRow(tr("最新版本"), _appLatest),
-      if (_appNotes.isNotEmpty)
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.all(8),
-          color: Colors.grey.shade200,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: _appNotes
-                .map(
-                  (n) => Text("· $n", style: TextStyle(fontSize: 12)),
-                )
-                .toList(),
-          ),
-        ),
-      _field(tr("主体 zip 下载地址（留空则只检查版本）"), _appZipUrl),
-      _field(tr("SHA256SUMS 地址（zip 同目录）"), _appSumsUrl),
-      ElevatedButton.icon(
-        onPressed: _busy ? null : () => unawaited(_verifyAppDownload()),
-        icon: Icon(Icons.download_outlined),
-        label: Text(tr("下载并校验主体")),
-      ),
-      if (_appVerify != null)
-        _statusRow(
-          tr("主体校验"),
-          "${_appVerify!.ok ? tr("通过") : tr("失败")} · ${_appVerify!.stage} · ${_appVerify!.detail}",
-        ),
-      SizedBox(height: 6),
-      ElevatedButton.icon(
-        onPressed: (_busy || _appVerify?.ok != true)
-            ? null
-            : () => unawaited(_installApp()),
-        icon: Icon(Icons.swap_horiz),
-        label: Text(tr("安装替换主体")),
-      ),
-      if (_appInstall != null)
-        _statusRow(
-          tr("主体替换"),
-          "${_appInstall!.ok ? tr("成功") : tr("失败")} · ${_appInstall!.stage} · ${_appInstall!.detail}",
-        ),
-      if (_appBackups.isNotEmpty) ...<Widget>[
-        _backupSelector(_appBackups, _appBackupId, (v) {
-          if (mounted) setState(() => _appBackupId = v);
-        }),
-        ElevatedButton.icon(
-          onPressed: _busy ? null : () => unawaited(_rollbackApp()),
-          icon: Icon(Icons.undo),
-          label: Text(tr("回滚主体")),
-        ),
-      ],
-      Divider(),
-      Text(tr("Squeezelite 核心"), style: TextStyle(fontWeight: FontWeight.bold)),
-      _statusRow(tr("当前版本"), _coreCurrent),
-      _statusRow(tr("最新版本"), _coreAsset?.displayVersion ?? "-"),
-      _statusRow(tr("来源"), _coreAsset?.filename ?? "-"),
-      ElevatedButton.icon(
-        onPressed: _busy ? null : () => unawaited(_verifyCoreDownload()),
-        icon: Icon(Icons.download_outlined),
-        label: Text(tr("下载并校验核心")),
-      ),
-      if (_coreVerify != null)
-        _statusRow(
-          tr("核心校验"),
-          "${_coreVerify!.ok ? tr("通过") : tr("失败")} · ${_coreVerify!.stage} · ${_coreVerify!.detail}",
-        ),
-      SizedBox(height: 6),
-      ElevatedButton.icon(
-        onPressed: (_busy ||
-                _coreVerify?.ok != true ||
-                _coreVerify!.binaryPath.isEmpty)
-            ? null
-            : () => unawaited(_installCore()),
-        icon: Icon(Icons.swap_horiz),
-        label: Text(tr("安装替换核心")),
-      ),
-      if (_coreInstall != null)
-        _statusRow(
-          tr("核心替换"),
-          "${_coreInstall!.ok ? tr("成功") : tr("失败")} · ${_coreInstall!.stage} · ${_coreInstall!.detail}",
-        ),
-      if (_coreBackups.isNotEmpty) ...<Widget>[
-        _backupSelector(_coreBackups, _coreBackupId, (v) {
-          if (mounted) setState(() => _coreBackupId = v);
-        }),
-        ElevatedButton.icon(
-          onPressed: _busy ? null : () => unawaited(_rollbackCore()),
-          icon: Icon(Icons.undo),
-          label: Text(tr("回滚核心")),
-        ),
-      ],
-      SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: <Widget>[
-          ElevatedButton.icon(
-            onPressed: _busy ? null : () => unawaited(_checkUpdates()),
-            icon: Icon(Icons.refresh),
-            label: Text(tr("重新检查版本")),
-          ),
-        ],
-      ),
-      if (_busy) LinearProgressIndicator(),
-      SizedBox(height: 12),
-      Text(
-        tr("替换前自动备份到 ~/Library/Application Support/Dorynth/Backups；健康检查失败会尝试自动回滚，也可在上方手动选择备份回滚。主体替换需重启生效；核心替换会短暂停止核心并自动拉起。核心 md5 / 文件大小来自 SourceForge RSS，无需手动填写。"),
-        style: TextStyle(fontSize: 12),
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
+    // Fresh install: run the first-run wizard before the main UI.
+    if (!_settings.onboardingDone &&
+        dorynthOnboardingEnabled &&
+        !dorynthHeadless) {
+      return DorynthOnboarding(onFinished: _finishOnboarding);
+    }
     return DorynthShortcuts(
       onTogglePlay: () => unawaited(_togglePlay()),
       onSkip: (delta) => unawaited(_skip(delta)),
@@ -5832,274 +4938,254 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
       onVolumeDelta: _handleVolumeDelta,
       onMute: _handleMute,
       child: Scaffold(
-      key: _scaffoldKey,
-      appBar: AppBar(
-        toolbarHeight: 46,
-        automaticallyImplyLeading: false,
-        centerTitle: false,
-        titleSpacing: 0,
-        title: Padding(
-          padding: EdgeInsets.only(left: 86),
-          child: Text("DORYNTH", style: DorynthType.wordmark),
-        ),
-        actions: <Widget>[
-          SizedBox(
-            width: 34,
-            child: IconButton(
-              icon: Icon(Icons.playlist_play, size: 18),
-              tooltip: tr("自建歌单"),
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => _playlistsScreen()),
-                );
-              },
-            ),
-          ),
-          SizedBox(
-            width: 34,
-            child: IconButton(
-              icon: Icon(Icons.article_outlined, size: 17),
-              tooltip: tr("日志"),
-              padding: EdgeInsets.zero,
-              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-            ),
-          ),
-          SizedBox(
-            width: 34,
-            child: PopupMenuButton<String>(
-              icon: Icon(Icons.settings_outlined, size: 17),
-              tooltip: tr("设置"),
-              padding: EdgeInsets.zero,
-              onSelected: (value) {
-                const tabs = <String, int>{
-                  "server": 0,
-                  "dsp": 1,
-                  "cache": 2,
-                  "about": 3,
-                  "general": 4,
-                  "help": 5,
-                };
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        _settingsScreen(initialTab: tabs[value] ?? 0),
-                  ),
-                );
-              },
-              itemBuilder: (context) => <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(
-                  value: "server",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.dns_outlined, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("服务器")),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: "dsp",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.equalizer, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("音质")),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: "cache",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.storage_outlined, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("缓存")),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: "about",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.info_outline, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("关于 · 检查更新")),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: "general",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.language, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("语言")),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: "help",
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.help_outline, size: 17),
-                      SizedBox(width: 10),
-                      Text(tr("帮助")),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      endDrawer: _logDrawer(),
-      body: _playerOpen
-          ? _playerStage()
-          : Stack(
+        key: _scaffoldKey,
+        appBar: AppBar(
+          toolbarHeight: 46,
+          automaticallyImplyLeading: false,
+          centerTitle: false,
+          titleSpacing: 0,
+          title: Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Column(
-                  children: <Widget>[
-                    Expanded(
-                      // The album identity stays pinned; long descriptions
-                      // scroll inside their own header area.
-                      child: _detailAlbum != null && !_showFavoritesOnly
-                          ? LayoutBuilder(
-                              builder: (context, constraints) {
-                                const trackHeaderHeight = 34.0;
-                                final headerHeight =
-                                    (constraints.maxHeight * 0.44).clamp(
-                                  180.0,
-                                  360.0,
-                                );
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        12, 8, 12, 0,
-                                      ),
-                                      child: _libraryStatusRow(),
-                                    ),
-                                    // Fit the header to its content; only
-                                    // scroll internally when it grows tall.
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxHeight: headerHeight,
-                                      ),
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          12, 6, 12, 0,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children:
-                                              _albumDetailHeaderWidgets(),
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      height: trackHeaderHeight,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: _trackListHeader(),
-                                      ),
-                                    ),
-                                    if (_loadingTracks)
-                                      const LinearProgressIndicator(),
-                                    Expanded(
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          12, 0, 12, 12,
-                                        ),
-                                        child: _expandedTrackList(
-                                          "album:${_detailAlbum!.id}",
-                                          includeHeader: false,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            )
-                          : SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  _libraryStatusRow(),
-                                  const SizedBox(height: 6),
-                                  if (_showFavoritesOnly)
-                                    ..._favoriteSongsWidgets(),
-                                  if (!_showFavoritesOnly &&
-                                      _activeLibrary == "lms")
-                                    ..._lmsLibraryWidgets(),
-                                  if (!_showFavoritesOnly &&
-                                      _activeLibrary == "navidrome")
-                                    ..._navLibraryWidgets(),
-                                  if (!_showFavoritesOnly &&
-                                      _activeLibrary == "local")
-                                    ..._localLibraryWidgets(),
-                                ],
-                              ),
-                            ),
-                    ),
-                    _bottomPlayerBar(),
-                  ],
-                ),
-                if (_queuePanelOpen)
-                  Positioned(
-                    right: 12,
-                    bottom: 82,
-                    child: _queuePanel(),
-                  ),
+                DorynthBrandMark(size: 22, active: _status.isPlaying),
+                const SizedBox(width: 10),
+                Text("DORYNTH", style: DorynthType.wordmark),
               ],
             ),
+          ),
+          actions: <Widget>[
+            SizedBox(
+              width: 34,
+              child: IconButton(
+                icon: Icon(Icons.playlist_play, size: 18),
+                tooltip: tr("自建歌单"),
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => _playlistsScreen()),
+                  );
+                },
+              ),
+            ),
+            SizedBox(
+              width: 34,
+              child: IconButton(
+                icon: Icon(Icons.article_outlined, size: 17),
+                tooltip: tr("日志"),
+                padding: EdgeInsets.zero,
+                onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+              ),
+            ),
+            SizedBox(
+              width: 34,
+              child: PopupMenuButton<String>(
+                icon: Icon(Icons.settings_outlined, size: 17),
+                tooltip: tr("设置"),
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  const tabs = <String, int>{
+                    "server": 0,
+                    "dsp": 4,
+                    "cache": 6,
+                    "about": 9,
+                    "general": 7,
+                    "help": 10,
+                  };
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          _settingsScreen(initialNav: tabs[value] ?? 0),
+                    ),
+                  );
+                },
+                itemBuilder: (context) => <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(
+                    value: "server",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.dns_outlined, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("服务器")),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: "dsp",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.equalizer, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("音质")),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: "cache",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.storage_outlined, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("缓存")),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: "about",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.info_outline, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("关于 · 检查更新")),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: "general",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.language, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("外观")),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: "help",
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.help_outline, size: 17),
+                        SizedBox(width: 10),
+                        Text(tr("帮助")),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        endDrawer: _logDrawer(),
+        body: _playerOpen
+            ? _playerStage()
+            : Stack(
+                children: <Widget>[
+                  Column(
+                    children: <Widget>[
+                      Expanded(
+                        // The album identity stays pinned; long descriptions
+                        // scroll inside their own header area.
+                        child: _detailAlbum != null && !_showFavoritesOnly
+                            ? LayoutBuilder(
+                                builder: (context, constraints) {
+                                  const trackHeaderHeight = 34.0;
+                                  final headerHeight =
+                                      (constraints.maxHeight * 0.44).clamp(
+                                        180.0,
+                                        360.0,
+                                      );
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: <Widget>[
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          8,
+                                          12,
+                                          0,
+                                        ),
+                                        child: _libraryStatusRow(),
+                                      ),
+                                      // Fit the header to its content; only
+                                      // scroll internally when it grows tall.
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxHeight: headerHeight,
+                                        ),
+                                        child: SingleChildScrollView(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            12,
+                                            6,
+                                            12,
+                                            0,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children:
+                                                _albumDetailHeaderWidgets(),
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        height: trackHeaderHeight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          child: _trackListHeader(),
+                                        ),
+                                      ),
+                                      if (_loadingTracks)
+                                        const LinearProgressIndicator(),
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            12,
+                                            0,
+                                            12,
+                                            12,
+                                          ),
+                                          child: _expandedTrackList(
+                                            "album:${_detailAlbum!.id}",
+                                            includeHeader: false,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              )
+                            : SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
+                                  12,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    _libraryStatusRow(),
+                                    const SizedBox(height: 6),
+                                    if (_showFavoritesOnly)
+                                      ..._favoriteSongsWidgets(),
+                                    if (!_showFavoritesOnly &&
+                                        _activeLibrary == "lms")
+                                      ..._lmsLibraryWidgets(),
+                                    if (!_showFavoritesOnly &&
+                                        _activeLibrary == "navidrome")
+                                      ..._navLibraryWidgets(),
+                                    if (!_showFavoritesOnly &&
+                                        _activeLibrary == "local")
+                                      ..._localLibraryWidgets(),
+                                  ],
+                                ),
+                              ),
+                      ),
+                      _bottomPlayerBar(),
+                    ],
+                  ),
+                  if (_queuePanelOpen)
+                    Positioned(right: 12, bottom: 82, child: _queuePanel()),
+                ],
+              ),
       ),
     );
-  }
-
-  List<Widget> _lyricServerWidgets() {
-    final out = <Widget>[];
-    for (final server in _settings.lyricServers) {
-      out.add(
-        Card(
-          child: ListTile(
-            dense: true,
-            leading: Icon(Icons.lyrics_outlined),
-            title: Text(server.name, style: TextStyle(fontSize: 12)),
-            subtitle: Text(
-              tr("搜索：{0}\n歌词：{1}", [server.searchUrl, server.lyricUrl]),
-              style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Wrap(
-              spacing: 2,
-              children: <Widget>[
-                IconButton(
-                  tooltip: tr("编辑歌词服务器"),
-                  icon: Icon(Icons.edit_outlined, size: 18),
-                  onPressed: () => unawaited(_showLyricServerDialog(server)),
-                ),
-                IconButton(
-                  tooltip: tr("删除歌词服务器"),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  onPressed: () => unawaited(_deleteLyricServer(server.id)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return out;
   }
 
   Future<void> _deleteLyricServer(String id) async {
@@ -6113,7 +5199,7 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
     final name = TextEditingController(text: existing?.name ?? "");
     final search = TextEditingController(text: existing?.searchUrl ?? "");
     final lyric = TextEditingController(text: existing?.lyricUrl ?? "");
-    final fieldStyle = const TextStyle(fontSize: 12, color: DorynthColors.text);
+    final fieldStyle = TextStyle(fontSize: 12, color: DorynthColors.text);
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -6129,7 +5215,9 @@ class _DorynthHomeState extends State<DorynthHome> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                tr("URL 模板支持 {query} / {id} / {accesskey}。搜索返回 songs 数组，歌词返回 lyric / lrc / content 或纯 LRC 文本。"),
+                tr(
+                  "URL 模板支持 {query} / {id} / {accesskey}。搜索返回 songs 数组，歌词返回 lyric / lrc / content 或纯 LRC 文本。",
+                ),
                 style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
               SizedBox(height: 8),
@@ -6266,10 +5354,15 @@ class _LyricPickerDialogState extends State<_LyricPickerDialog> {
       _error = "";
       _hits = <LyricHit>[];
     });
-    final terms =
-        _keyword.text.trim().split(RegExp(r"\s+")).where((s) => s.isNotEmpty).toList();
+    final terms = _keyword.text
+        .trim()
+        .split(RegExp(r"\s+"))
+        .where((s) => s.isNotEmpty)
+        .toList();
     final title = terms.isNotEmpty ? terms.first : widget.title;
-    final artist = terms.length > 1 ? terms.sublist(1).join(" ") : widget.artist;
+    final artist = terms.length > 1
+        ? terms.sublist(1).join(" ")
+        : widget.artist;
     try {
       final hits = await searchOnlineLyrics(
         title: title,
@@ -6342,10 +5435,7 @@ class _LyricPickerDialogState extends State<_LyricPickerDialog> {
                 Expanded(
                   child: TextField(
                     controller: _keyword,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: DorynthColors.text,
-                    ),
+                    style: TextStyle(fontSize: 12, color: DorynthColors.text),
                     decoration: InputDecoration(
                       labelText: tr("歌曲名 艺人"),
                       isDense: true,
@@ -6356,7 +5446,7 @@ class _LyricPickerDialogState extends State<_LyricPickerDialog> {
                 SizedBox(width: 8),
                 IconButton(
                   tooltip: tr("搜索歌词"),
-                  icon: const Icon(Icons.search, color: DorynthColors.primary),
+                  icon: Icon(Icons.search, color: DorynthColors.primary),
                   onPressed: () => unawaited(_search()),
                 ),
               ],
@@ -6366,7 +5456,7 @@ class _LyricPickerDialogState extends State<_LyricPickerDialog> {
             if (!_loading && _error.isNotEmpty)
               Text(
                 _error,
-                style: const TextStyle(fontSize: 11, color: DorynthColors.gold),
+                style: TextStyle(fontSize: 11, color: DorynthColors.gold),
               ),
             const SizedBox(height: 6),
             Expanded(
@@ -6378,14 +5468,11 @@ class _LyricPickerDialogState extends State<_LyricPickerDialog> {
                     dense: true,
                     title: Text(
                       hit.title.isEmpty ? hit.label : hit.title,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: DorynthColors.text,
-                      ),
+                      style: TextStyle(fontSize: 12, color: DorynthColors.text),
                     ),
                     subtitle: Text(
                       "${hit.provider} · ${hit.label}",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: DorynthColors.text3,
                       ),

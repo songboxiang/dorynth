@@ -51,21 +51,21 @@ class LocalTagInfo {
   }
 
   LocalTagInfo copyWith({String? title}) => LocalTagInfo(
-        title: title ?? this.title,
-        artist: artist,
-        album: album,
-        albumArtist: albumArtist,
-        year: year,
-        genre: genre,
-        track: track,
-        disc: disc,
-        durationSec: durationSec,
-        audio: audio,
-        coverBytes: coverBytes,
-        coverMime: coverMime,
-        replayGainTrack: replayGainTrack,
-        replayGainAlbum: replayGainAlbum,
-      );
+    title: title ?? this.title,
+    artist: artist,
+    album: album,
+    albumArtist: albumArtist,
+    year: year,
+    genre: genre,
+    track: track,
+    disc: disc,
+    durationSec: durationSec,
+    audio: audio,
+    coverBytes: coverBytes,
+    coverMime: coverMime,
+    replayGainTrack: replayGainTrack,
+    replayGainAlbum: replayGainAlbum,
+  );
 }
 
 /// 头部读取上限：MP4 的 moov 或内嵌封面可能较大，8 MiB 覆盖绝大多数曲目。
@@ -158,7 +158,8 @@ LocalTagInfo _parseFlac(_Reader r) {
       sampleRate = (block[10] << 12) | (block[11] << 4) | (block[12] >> 4);
       channels = ((block[12] >> 1) & 0x07) + 1;
       bitDepth = (((block[12] & 0x01) << 4) | (block[13] >> 4)) + 1;
-      final totalSamples = ((block[13] & 0x0F) << 32) |
+      final totalSamples =
+          ((block[13] & 0x0F) << 32) |
           (block[14] << 24) |
           (block[15] << 16) |
           (block[16] << 8) |
@@ -380,24 +381,32 @@ LocalTagInfo _parseMp4(Uint8List bytes) {
   var coverMime = "";
   var format = "M4A";
 
-  for (var b = _readBox(bytes, 0, bytes.length);
-      b != null;
-      b = _readBox(bytes, b.end, bytes.length)) {
+  for (
+    var b = _readBox(bytes, 0, bytes.length);
+    b != null;
+    b = _readBox(bytes, b.end, bytes.length)
+  ) {
     if (b.type == "moov") {
-      for (var c = _readBox(bytes, b.start, b.end);
-          c != null;
-          c = _readBox(bytes, c.end, b.end)) {
+      for (
+        var c = _readBox(bytes, b.start, b.end);
+        c != null;
+        c = _readBox(bytes, c.end, b.end)
+      ) {
         if (c.type == "mvhd") {
           durationSec = _mvhdDuration(bytes, c.start, c.end);
         } else if (c.type == "udta") {
-          for (var u = _readBox(bytes, c.start, c.end);
-              u != null;
-              u = _readBox(bytes, u.end, c.end)) {
+          for (
+            var u = _readBox(bytes, c.start, c.end);
+            u != null;
+            u = _readBox(bytes, u.end, c.end)
+          ) {
             if (u.type == "meta") {
               // meta 盒前 4 字节为 version/flags
-              for (var m = _readBox(bytes, u.start + 4, u.end);
-                  m != null;
-                  m = _readBox(bytes, m.end, u.end)) {
+              for (
+                var m = _readBox(bytes, u.start + 4, u.end);
+                m != null;
+                m = _readBox(bytes, m.end, u.end)
+              ) {
                 if (m.type == "ilst") {
                   _parseIlst(
                     bytes,
@@ -484,12 +493,16 @@ void _parseIlst(
   int end, {
   required void Function(String code, int dataType, Uint8List payload) onTag,
 }) {
-  for (var item = _readBox(bytes, start, end);
-      item != null;
-      item = _readBox(bytes, item.end, end)) {
-    for (var d = _readBox(bytes, item.start, item.end);
-        d != null;
-        d = _readBox(bytes, d.end, item.end)) {
+  for (
+    var item = _readBox(bytes, start, end);
+    item != null;
+    item = _readBox(bytes, item.end, end)
+  ) {
+    for (
+      var d = _readBox(bytes, item.start, item.end);
+      d != null;
+      d = _readBox(bytes, d.end, item.end)
+    ) {
       if (d.type != "data" || d.start + 8 > d.end) continue;
       final dataType = _u32be(bytes, d.start + 4);
       final payload = Uint8List.sublistView(bytes, d.start + 8, d.end);
@@ -500,25 +513,35 @@ void _parseIlst(
 }
 
 String? _detectMp4Codec(Uint8List bytes, int start, int end) {
-  for (var c = _readBox(bytes, start, end);
-      c != null;
-      c = _readBox(bytes, c.end, end)) {
+  for (
+    var c = _readBox(bytes, start, end);
+    c != null;
+    c = _readBox(bytes, c.end, end)
+  ) {
     if (c.type != "mdia") continue;
-    for (var m = _readBox(bytes, c.start, c.end);
-        m != null;
-        m = _readBox(bytes, m.end, c.end)) {
+    for (
+      var m = _readBox(bytes, c.start, c.end);
+      m != null;
+      m = _readBox(bytes, m.end, c.end)
+    ) {
       if (m.type != "minf") continue;
-      for (var n = _readBox(bytes, m.start, m.end);
-          n != null;
-          n = _readBox(bytes, n.end, m.end)) {
+      for (
+        var n = _readBox(bytes, m.start, m.end);
+        n != null;
+        n = _readBox(bytes, n.end, m.end)
+      ) {
         if (n.type != "stbl") continue;
-        for (var s = _readBox(bytes, n.start, n.end);
-            s != null;
-            s = _readBox(bytes, s.end, n.end)) {
+        for (
+          var s = _readBox(bytes, n.start, n.end);
+          s != null;
+          s = _readBox(bytes, s.end, n.end)
+        ) {
           if (s.type != "stsd") continue;
-          for (var e = _readBox(bytes, s.start + 8, s.end);
-              e != null;
-              e = _readBox(bytes, e.end, s.end)) {
+          for (
+            var e = _readBox(bytes, s.start + 8, s.end);
+            e != null;
+            e = _readBox(bytes, e.end, s.end)
+          ) {
             if (e.type == "alac") return "ALAC";
             if (e.type == "mp4a") return "AAC";
           }
@@ -535,7 +558,10 @@ String _mp4Text(Uint8List payload, int dataType) {
   if (dataType == 2) {
     return _decodeUtf16(payload, false).replaceAll("\u0000", "").trim();
   }
-  return utf8.decode(payload, allowMalformed: true).replaceAll("\u0000", "").trim();
+  return utf8
+      .decode(payload, allowMalformed: true)
+      .replaceAll("\u0000", "")
+      .trim();
 }
 
 // ---------------------------------------------------------------------------
@@ -683,7 +709,10 @@ String _id3Text(Uint8List data) {
   final enc = data[0];
   final payload = Uint8List.sublistView(data, 1);
   if (enc == 0 || enc == 3) {
-    return utf8.decode(payload, allowMalformed: true).replaceAll("\u0000", "").trim();
+    return utf8
+        .decode(payload, allowMalformed: true)
+        .replaceAll("\u0000", "")
+        .trim();
   }
   final start = payload.length >= 2 ? 2 : 0;
   return _decodeUtf16(
@@ -716,7 +745,10 @@ int _terminator(Uint8List b, int start, int encoding) {
 }
 
 String _imageMime(Uint8List data) {
-  if (data.length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) {
+  if (data.length >= 3 &&
+      data[0] == 0xFF &&
+      data[1] == 0xD8 &&
+      data[2] == 0xFF) {
     return "image/jpeg";
   }
   if (data.length >= 4 &&
@@ -762,8 +794,7 @@ int _u32be(List<int> b, int off) =>
     (b[off] << 24) | (b[off + 1] << 16) | (b[off + 2] << 8) | b[off + 3];
 int _u32le(List<int> b, int off) =>
     b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24);
-int _u64be(List<int> b, int off) =>
-    (_u32be(b, off) << 32) | _u32be(b, off + 4);
+int _u64be(List<int> b, int off) => (_u32be(b, off) << 32) | _u32be(b, off + 4);
 
 String _asciiAt(Uint8List b, int off, int n) =>
     String.fromCharCodes(Uint8List.sublistView(b, off, off + n));

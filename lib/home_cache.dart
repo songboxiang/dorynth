@@ -12,10 +12,7 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: DorynthColors.surface,
-        title: Text(
-          tr("曲库元数据缓存"),
-          style: TextStyle(color: DorynthColors.text),
-        ),
+        title: Text(tr("曲库元数据缓存"), style: TextStyle(color: DorynthColors.text)),
         content: Text(
           tr("{0} 条 · {1} KiB · 最旧 {2} 天\n过期与超出 8 MiB 的条目会在启动时自动清理。", [
             entries,
@@ -47,9 +44,8 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
     final m = RegExp(r"(.*\.app)/Contents/MacOS/[^/]+$").firstMatch(exe);
     if (m != null) {
       try {
-        final plist = File(
-          "${m.group(1)}/Contents/Info.plist",
-        ).readAsStringSync();
+        final plist = File("${m.group(1)}/Contents/Info.plist")
+            .readAsStringSync();
         final v = RegExp(
           r"<key>CFBundleVersion</key>\s*<string>([^<]+)</string>",
         ).firstMatch(plist)?.group(1);
@@ -59,52 +55,94 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
     return tr("未知");
   }
 
-  List<Widget> _generalWidgets() {
-    return <Widget>[
-      Text(tr("界面语言"), style: DorynthType.displayOf(17)),
-      SizedBox(height: 6),
-      Text(
-        tr("界面语言说明"),
-        style: TextStyle(fontSize: 12, color: DorynthColors.text2),
-      ),
-      SizedBox(height: 16),
-      Row(
-        children: <Widget>[
-          Text(tr("界面语言"), style: DorynthType.displayOf(14)),
-          const SizedBox(width: 14),
-          DropdownButton<AppLocale>(
-            value: appLocaleNotifier.value,
-            items: <DropdownMenuItem<AppLocale>>[
-              for (final locale in AppLocale.values)
-                DropdownMenuItem<AppLocale>(
-                  value: locale,
-                  child: Text(locale.nativeName),
-                ),
-            ],
-            onChanged: (value) async {
-              if (value == null) return;
-              setState(() {
-                appLocaleNotifier.value = value;
-                _settings.localeCode = value.code;
-              });
-              await _saveSettings();
-            },
+  /// Skin picker card: a small swatch of the skin's own palette, highlighted
+  /// while active. Switching notifies the root builder, which re-derives the
+  /// whole MaterialApp theme without losing the Navigator stack.
+  Widget _skinCard(DorynthSkin skin) {
+    final selected = DorynthSkinController.current.id == skin.id;
+    return GestureDetector(
+      onTap: () async {
+        if (selected) return;
+        DorynthSkinController.use(skin.id);
+        _applySetting(() => _settings.skinId = skin.id);
+        await _saveSettings();
+        _log("已切换皮肤：${skin.name}");
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: skin.background,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? DorynthColors.primary : DorynthColors.line,
+            width: selected ? 2 : 1,
           ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Container(
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: skin.surface,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: skin.line),
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: skin.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 10,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: skin.primaryDark,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    skin.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected
+                          ? DorynthColors.primary
+                          : DorynthColors.text2,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.check_circle,
+                    size: 14,
+                    color: DorynthColors.primary,
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-      SizedBox(height: 10),
-      Text(
-        tr("语言切换后立即生效，无需重启应用。"),
-        style: TextStyle(fontSize: 11, color: DorynthColors.text3),
-      ),
-      Divider(height: 26),
-      Text(tr("关于"), style: DorynthType.displayOf(17)),
-      const SizedBox(height: 6),
-      Text(
-        "Dorynth v2 · ${_settings.localeCode.toUpperCase()}",
-        style: const TextStyle(fontSize: 12, color: DorynthColors.text2),
-      ),
-    ];
+    );
   }
 
   List<Widget> _helpWidgets() {
@@ -114,21 +152,21 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
       color: DorynthColors.text2,
     );
     Widget section(String title, List<String> lines) => Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(title, style: DorynthType.section),
-              const SizedBox(height: 8),
-              ...lines.map(
-                (line) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text("· $line", style: body),
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: DorynthType.section),
+          const SizedBox(height: 8),
+          ...lines.map(
+            (line) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text("· $line", style: body),
+            ),
           ),
-        );
+        ],
+      ),
+    );
     final content = <Widget>[
       Text(tr("使用手册"), style: DorynthType.displayOf(20)),
       SizedBox(height: 4),
@@ -136,7 +174,9 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
       Divider(height: 28),
       section(tr("一、连接音乐服务器"), <String>[
         tr("设置 → 服务器 → 选择 LMS，填写主机、端口、网页端口与账号，或指定凭据文件。"),
-        tr("OpenSubsonic / Navidrome：点“添加服务器”，填写内网地址与账号；有外网地址时一并填写，App 会自动在内外网之间选择。"),
+        tr(
+          "OpenSubsonic / Navidrome：点“添加服务器”，填写内网地址与账号；有外网地址时一并填写，App 会自动在内外网之间选择。",
+        ),
         tr("同一页面可切换曲库；切换后收藏、歌单与队列会按当前服务器分别显示。"),
       ]),
       section(tr("二、浏览与播放"), <String>[
@@ -199,7 +239,9 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
               Text(tr("音频缓存"), style: DorynthType.displayOf(17)),
               SizedBox(height: 6),
               Text(
-                tr("Navidrome 曲目在后台边下边播并保存为本地文件，用于精确拖动进度条。缓存不影响起播；切歌时按容量与过期策略自动清理。"),
+                tr(
+                  "Navidrome 曲目在后台边下边播并保存为本地文件，用于精确拖动进度条。缓存不影响起播；切歌时按容量与过期策略自动清理。",
+                ),
                 style: textStyle,
               ),
               Divider(height: 26),
@@ -230,10 +272,8 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
                 value: _settings.cacheMaxMb,
                 items: const <int>[128, 256, 512, 1024, 2048]
                     .map(
-                      (v) => DropdownMenuItem<int>(
-                        value: v,
-                        child: Text("$v MB"),
-                      ),
+                      (v) =>
+                          DropdownMenuItem<int>(value: v, child: Text("$v MB")),
                     )
                     .toList(),
                 onChanged: (v) {
@@ -317,7 +357,9 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
               ),
               SizedBox(height: 6),
               Text(
-                tr("只存曲库元数据，不存封面与音频；7 天过期、8 MiB 上限、按最近使用回收。按服务器保存专辑实体快照，扫描未变化时直接本地命中，有变化时自动对账更新。"),
+                tr(
+                  "只存曲库元数据，不存封面与音频；7 天过期、8 MiB 上限、按最近使用回收。按服务器保存专辑实体快照，扫描未变化时直接本地命中，有变化时自动对账更新。",
+                ),
                 style: TextStyle(fontSize: 11, color: DorynthColors.text3),
               ),
               SizedBox(height: 8),
@@ -329,7 +371,10 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
                     _statusRow(
                       tr("本地专辑 / 曲目"),
                       snap.hasData
-                          ? tr("{0} / {1} 条", [snap.data!.albums, snap.data!.songs])
+                          ? tr("{0} / {1} 条", [
+                              snap.data!.albums,
+                              snap.data!.songs,
+                            ])
                           : tr("统计中…"),
                     ),
                     _statusRow(
@@ -379,7 +424,9 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
               ),
               SizedBox(height: 14),
               Text(
-                tr("管理策略：超过容量上限时按最近访问时间淘汰最旧文件（保留当前播放曲目）；超过过期天数未使用的文件在启动时自动清理；手动清理不会删除正在播放的缓存。预缓存会先等当前曲目缓存完成，再按顺序下载后续曲目；容量不足时自动跳过。"),
+                tr(
+                  "管理策略：超过容量上限时按最近访问时间淘汰最旧文件（保留当前播放曲目）；超过过期天数未使用的文件在启动时自动清理；手动清理不会删除正在播放的缓存。预缓存会先等当前曲目缓存完成，再按顺序下载后续曲目；容量不足时自动跳过。",
+                ),
                 style: textStyle,
               ),
             ],
@@ -410,10 +457,8 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
               value: _settings.lyricCacheMaxMb,
               items: const <int>[1, 2, 5, 10]
                   .map(
-                    (v) => DropdownMenuItem<int>(
-                      value: v,
-                      child: Text("$v MB"),
-                    ),
+                    (v) =>
+                        DropdownMenuItem<int>(value: v, child: Text("$v MB")),
                   )
                   .toList(),
               onChanged: (v) {
@@ -431,10 +476,7 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
           ],
         ),
         SizedBox(height: 6),
-        Text(
-          tr("超出上限时按最近使用顺序淘汰最旧歌词；手动清理不可恢复。"),
-          style: textStyle,
-        ),
+        Text(tr("超出上限时按最近使用顺序淘汰最旧歌词；手动清理不可恢复。"), style: textStyle),
       ],
     );
   }
@@ -496,8 +538,8 @@ extension _DorynthHomeCacheMethods on _DorynthHomeState {
           error != null
               ? tr("同步失败：{0}", [error])
               : state == null
-                  ? tr("同步失败，请检查服务器连接")
-                  : tr("同步完成 · {0} 张专辑", [state.albumCount]),
+              ? tr("同步失败，请检查服务器连接")
+              : tr("同步完成 · {0} 张专辑", [state.albumCount]),
         ),
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,

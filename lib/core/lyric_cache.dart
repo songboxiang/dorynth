@@ -43,14 +43,18 @@ class _LyricEntry {
 String lyricCacheKey(String title, String artist, String album) {
   String normalise(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r"\s+"), " ");
-  return <String>[normalise(title), normalise(artist), normalise(album)].join("|");
+  return <String>[
+    normalise(title),
+    normalise(artist),
+    normalise(album),
+  ].join("|");
 }
 
 /// Small, synchronous JSON cache. All access happens off the playback path,
 /// so sync IO keeps reads and writes race-free.
 class LyricCache {
   LyricCache({String? path, this.maxBytes = lyricCacheDefaultMaxBytes})
-      : _explicitPath = path;
+    : _explicitPath = path;
 
   final String? _explicitPath;
   Map<String, _LyricEntry>? _entries;
@@ -68,7 +72,8 @@ class LyricCache {
     final file = File(path);
     if (file.existsSync()) {
       try {
-        final root = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        final root =
+            jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         if (root["v"] == lyricCacheVersion && root["e"] is Map) {
           (root["e"] as Map).forEach((key, value) {
             final entry = _LyricEntry.fromJson(value);
@@ -128,10 +133,10 @@ class LyricCache {
     }
     return <String, dynamic>{
       "entries": entries.length,
-      "bytes": utf8.encode(_encode(Map<String, _LyricEntry>.from(entries))).length,
-      "oldestDays": entries.isEmpty
-          ? 0
-          : ((now - oldest) / 86400000).floor(),
+      "bytes": utf8
+          .encode(_encode(Map<String, _LyricEntry>.from(entries)))
+          .length,
+      "oldestDays": entries.isEmpty ? 0 : ((now - oldest) / 86400000).floor(),
     };
   }
 

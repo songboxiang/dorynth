@@ -64,9 +64,7 @@ String? parseReleaseVersion(String xml) {
   final entryRe = RegExp(r"<entry>.*?</entry>", dotAll: true);
   for (final m in entryRe.allMatches(xml)) {
     final entry = m.group(0) ?? "";
-    final title = RegExp(
-      r"<title>([^<]+)</title>",
-    ).firstMatch(entry)?.group(1);
+    final title = RegExp(r"<title>([^<]+)</title>").firstMatch(entry)?.group(1);
     if (title != null) {
       final v = extractVersion(title);
       if (v != null) return v;
@@ -93,9 +91,9 @@ String? parseReleaseTag(String xml) {
     dotAll: true,
   ).firstMatch(xml)?.group(0);
   if (entry == null) return null;
-  final href = RegExp(
-    r'href="https://github\.com/[^"]+/releases/tag/([^"]+)"',
-  ).firstMatch(entry)?.group(1);
+  final href = RegExp(r'href="https://github\.com/[^"]+/releases/tag/([^"]+)"')
+      .firstMatch(entry)
+      ?.group(1);
   if (href != null && href.isNotEmpty) return href;
   final id = RegExp(r"<id>[^<]*/([^<]+)</id>").firstMatch(entry)?.group(1);
   return (id == null || id.isEmpty) ? null : id;
@@ -183,9 +181,10 @@ ReleaseAsset? parseCoreRss(String xml) {
         RegExp(r"<link>([^<]+)</link>").firstMatch(item)?.group(1)?.trim() ??
         "";
     final md5 =
-        RegExp(
-          r'<media:hash[^>]*algo="md5"[^>]*>([^<]+)</media:hash>',
-        ).firstMatch(item)?.group(1)?.trim() ??
+        RegExp(r'<media:hash[^>]*algo="md5"[^>]*>([^<]+)</media:hash>')
+            .firstMatch(item)
+            ?.group(1)
+            ?.trim() ??
         "";
     final sizeRaw = RegExp(r'filesize="(\d+)"').firstMatch(item)?.group(1);
     final size = sizeRaw == null ? -1 : int.tryParse(sizeRaw) ?? -1;
@@ -270,17 +269,32 @@ Future<String> downloadToFile(
   final req = await httpClient.getUrl(Uri.parse(url)).timeout(timeout);
   final resp = await req.close().timeout(timeout);
   if (resp.statusCode != 200 && resp.statusCode != 206) {
-    await resp.drain();
+    try {
+      await resp.drain<void>().timeout(const Duration(seconds: 10));
+    } catch (_) {}
     throw Exception("HTTP ${resp.statusCode}");
   }
-  await File(dest).parent.create(recursive: true);
-  final sink = File(dest).openWrite();
+  final destFile = File(dest);
+  await destFile.parent.create(recursive: true);
+  // Download into a sibling `.part` file and rename on completion, so a
+  // dropped connection never leaves a truncated archive at [dest].
+  final part = File("$dest.part");
+  final sink = part.openWrite();
   try {
-    await resp.pipe(sink);
-  } finally {
+    // Idle timeout: abort when no bytes arrive for [timeout].
+    await sink.addStream(resp.timeout(timeout));
     await sink.close();
+    await part.rename(dest);
+  } catch (_) {
+    try {
+      await sink.close();
+    } catch (_) {}
+    try {
+      if (part.existsSync()) await part.delete();
+    } catch (_) {}
+    rethrow;
   }
-  onLog?.call("下载完成 ${File(dest).lengthSync()} bytes → $dest");
+  onLog?.call("下载完成 ${destFile.lengthSync()} bytes → $dest");
   return dest;
 }
 
@@ -355,7 +369,10 @@ Future<VerifyResult> verifyAppArchive({
     }
 
     // Structural sanity: a Dorynth.app bundle with an Info.plist must be inside.
-    final listed = await Process.run("unzip", ["-l", zipPath]);
+    final listed = await Process.run(
+      "unzip",
+      ["-l", zipPath],
+    ).timeout(const Duration(seconds: 30));
     final listing = listed.stdout.toString();
     if (listed.exitCode != 0 ||
         !RegExp(r"Dorynth\.app/Contents/Info\.plist").hasMatch(listing)) {
@@ -433,7 +450,7 @@ Future<VerifyResult> verifyCoreArchive({
       "-nobrowse",
       "-readonly",
       "-quiet",
-    ]);
+    ]).timeout(const Duration(seconds: 60));
     if (attach.exitCode != 0) {
       return VerifyResult(
         ok: false,
@@ -478,7 +495,14 @@ Future<VerifyResult> verifyCoreArchive({
     );
   } finally {
     if (mountPoint.isNotEmpty) {
-      await Process.run("hdiutil", ["detach", mountPoint, "-quiet"]);
+      // Never let a hung detach override the real verification result.
+      try {
+        await Process.run("hdiutil", [
+          "detach",
+          mountPoint,
+          "-quiet",
+        ]).timeout(const Duration(seconds: 15));
+      } catch (_) {}
     }
   }
 }

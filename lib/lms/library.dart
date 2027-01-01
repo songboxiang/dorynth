@@ -226,9 +226,7 @@ Future<List<SongInfo>> fetchLmsTracks(
   if (root == null) return const <SongInfo>[];
   final all = parseLmsTracks(root, base: target.baseUrl);
   if (album == null || album.isEmpty) return all;
-  return sortLmsAlbumTracks(
-    all.where((s) => s.album == album).toList(),
-  );
+  return sortLmsAlbumTracks(all.where((s) => s.album == album).toList());
 }
 
 /// LMS exposes cover art id only through `songinfo ... tags:Gc`, never in
@@ -347,10 +345,15 @@ Future<String> lmsTrackCoverId(
   void Function(String)? onError,
 }) async {
   if (trackId.isEmpty) return "";
-  final root = await lmsRpc(target, [
-    "",
-    ["songinfo", 0, 100, "track_id:$trackId", "tags:Gc"],
-  ], quiet: true, onError: onError);
+  final root = await lmsRpc(
+    target,
+    [
+      "",
+      ["songinfo", 0, 100, "track_id:$trackId", "tags:Gc"],
+    ],
+    quiet: true,
+    onError: onError,
+  );
   if (root == null) return "";
   return parseLmsCoverId(root);
 }
@@ -428,10 +431,7 @@ List<String> lmsQueueCommand(String trackId) => <String>[
 
 /// Replace the whole play queue with the given library tracks in order.
 /// `play_index` starts playback from that position without reloading the queue.
-List<String> lmsLoadTracksCommand(
-  List<String> trackIds, {
-  int playIndex = 0,
-}) {
+List<String> lmsLoadTracksCommand(List<String> trackIds, {int playIndex = 0}) {
   final ids = trackIds.map(_lmsTrackId).where((id) => id.isNotEmpty).join(",");
   return <String>[
     "playlistcontrol",
@@ -443,15 +443,17 @@ List<String> lmsLoadTracksCommand(
 
 /// LMS repeat: 0 off, 1 repeat current track, 2 repeat whole playlist.
 /// shuffle: 0 off, 1 on. Verified against the LMS CLI documentation.
-List<List<String>> lmsModeCommands(int repeat, int shuffle) =>
-    <List<String>>[
-      <String>["playlist", "repeat", repeat.toString()],
-      <String>["playlist", "shuffle", shuffle.toString()],
-    ];
+List<List<String>> lmsModeCommands(int repeat, int shuffle) => <List<String>>[
+  <String>["playlist", "repeat", repeat.toString()],
+  <String>["playlist", "shuffle", shuffle.toString()],
+];
 
 /// LMS does not implement a seek player command; it is silently ignored.
 /// The supported absolute jump is time SECONDS (verified on a live server).
-List<String> lmsSeekCommand(int seconds) => <String>["time", seconds.toString()];
+List<String> lmsSeekCommand(int seconds) => <String>[
+  "time",
+  seconds.toString(),
+];
 
 Future<bool> playLmsTrack(
   LmsTarget target,
@@ -473,12 +475,15 @@ Future<bool> playLmsTrack(
 
 List<PlaylistInfo> parseLmsPlaylists(Map<String, dynamic> root) {
   final loop = _asList(lmsResult(root)["playlists_loop"]);
-  return loop.map((e) {
-    final m = _asMap(e) ?? <String, dynamic>{};
-    final name = _str(m["playlist"] ?? m["name"] ?? m["favorites_title"]);
-    if (name.isEmpty) return null;
-    return PlaylistInfo(id: _str(m["id"]), name: name, source: "lms");
-  }).whereType<PlaylistInfo>().toList();
+  return loop
+      .map((e) {
+        final m = _asMap(e) ?? <String, dynamic>{};
+        final name = _str(m["playlist"] ?? m["name"] ?? m["favorites_title"]);
+        if (name.isEmpty) return null;
+        return PlaylistInfo(id: _str(m["id"]), name: name, source: "lms");
+      })
+      .whereType<PlaylistInfo>()
+      .toList();
 }
 
 Future<List<PlaylistInfo>> fetchLmsPlaylists(
@@ -605,12 +610,7 @@ Future<bool> renameLmsPlaylist(
 }) async {
   final root = await lmsRpc(target, [
     "",
-    [
-      "playlists",
-      "rename",
-      "playlist_id:$playlistId",
-      "newname:$newName",
-    ],
+    ["playlists", "rename", "playlist_id:$playlistId", "newname:$newName"],
   ], onError: onError);
   return root != null;
 }

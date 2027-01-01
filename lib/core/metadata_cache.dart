@@ -44,12 +44,14 @@ class MetadataCache {
     final file = File(path);
     if (file.existsSync()) {
       try {
-        final root = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        final root =
+            jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
         if (root["v"] == metadataCacheVersion && root["e"] is Map) {
           (root["e"] as Map).forEach((key, value) {
             if (value is! Map<String, dynamic>) return;
             final saved = int.tryParse((value["t"] ?? 0).toString()) ?? 0;
-            final used = int.tryParse((value["u"] ?? saved).toString()) ?? saved;
+            final used =
+                int.tryParse((value["u"] ?? saved).toString()) ?? saved;
             out[key.toString()] = _MetadataEntry(value["d"], saved, used);
           });
         }
@@ -122,17 +124,21 @@ class MetadataCache {
       if (entry.savedAt < oldest) oldest = entry.savedAt;
     }
     try {
-      bytes = utf8.encode(jsonEncode(<String, dynamic>{
-        "v": metadataCacheVersion,
-        "e": entries.map((k, e) => MapEntry<String, dynamic>(k, e.toJson())),
-      })).length;
+      bytes = utf8
+          .encode(
+            jsonEncode(<String, dynamic>{
+              "v": metadataCacheVersion,
+              "e": entries.map(
+                (k, e) => MapEntry<String, dynamic>(k, e.toJson()),
+              ),
+            }),
+          )
+          .length;
     } catch (_) {}
     return <String, dynamic>{
       "entries": entries.length,
       "bytes": bytes,
-      "oldestDays": entries.isEmpty
-          ? 0
-          : ((now - oldest) / 86400000).floor(),
+      "oldestDays": entries.isEmpty ? 0 : ((now - oldest) / 86400000).floor(),
     };
   }
 
@@ -147,7 +153,8 @@ class MetadataCache {
       "e": entries.map((k, e) => MapEntry<String, dynamic>(k, e.toJson())),
     });
     var raw = encode();
-    while (utf8.encode(raw).length > metadataCacheMaxBytes && entries.isNotEmpty) {
+    while (utf8.encode(raw).length > metadataCacheMaxBytes &&
+        entries.isNotEmpty) {
       final oldest = entries.entries.reduce(
         (a, b) => a.value.usedAt <= b.value.usedAt ? a : b,
       );

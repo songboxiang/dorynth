@@ -63,11 +63,11 @@ class _DorynthShortcutsState extends State<DorynthShortcuts> {
     super.dispose();
   }
 
-  BuildContext? get _focusContext => FocusManager.instance.primaryFocus?.context;
+  BuildContext? get _focusContext =>
+      FocusManager.instance.primaryFocus?.context;
 
-  bool get _isTyping => _focusContext
-          ?.findAncestorWidgetOfExactType<EditableText>() !=
-      null;
+  bool get _isTyping =>
+      _focusContext?.findAncestorWidgetOfExactType<EditableText>() != null;
 
   bool get _isButtonFocused {
     final context = _focusContext;

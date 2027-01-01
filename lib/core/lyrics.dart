@@ -29,7 +29,11 @@ bool _hasTimestamps(String text) =>
 
 String _stripHtml(String raw) {
   var s = raw.replaceAll(
-    RegExp(r"<(script|style)[^>]*>.*?</\1>", caseSensitive: false, dotAll: true),
+    RegExp(
+      r"<(script|style)[^>]*>.*?</\1>",
+      caseSensitive: false,
+      dotAll: true,
+    ),
     " ",
   );
   s = s.replaceAll(RegExp(r"<[^>]+>"), " ");
@@ -55,9 +59,13 @@ Future<String> _get(
   );
   headers.forEach((key, value) => req.headers.set(key, value));
   final resp = await req.close().timeout(timeout);
-  final body = await utf8.decoder.bind(resp).join();
-  if (resp.statusCode != 200) throw Exception("HTTP ${resp.statusCode}");
-  return body;
+  if (resp.statusCode != 200) {
+    try {
+      await resp.drain<void>().timeout(timeout);
+    } catch (_) {}
+    throw Exception("HTTP ${resp.statusCode}");
+  }
+  return await utf8.decoder.bind(resp).timeout(timeout).join();
 }
 
 /// Parse LRC (or plain text) into timestamped lines. Meta tags such as
@@ -66,7 +74,10 @@ List<LyricLine> parseLrc(String raw) {
   final text = raw.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
   final out = <LyricLine>[];
   final stamp = RegExp(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]");
-  final meta = RegExp(r"^\[(ti|ar|al|by|offset|re|ve):.*\]$", caseSensitive: false);
+  final meta = RegExp(
+    r"^\[(ti|ar|al|by|offset|re|ve):.*\]$",
+    caseSensitive: false,
+  );
   var timed = false;
   for (final line in text.split("\n")) {
     final s = line.trim();
@@ -105,7 +116,11 @@ List<LyricLine> parseLrc(String raw) {
   ];
 }
 
-Future<List<_Candidate>> _lrclib(String title, String artist, String album) async {
+Future<List<_Candidate>> _lrclib(
+  String title,
+  String artist,
+  String album,
+) async {
   final out = <_Candidate>[];
   final q = <String, String>{"track_name": title};
   if (artist.isNotEmpty) q["artist_name"] = artist;
@@ -135,9 +150,10 @@ Future<List<_Candidate>> _netease(String title, String artist) async {
       headers: headers,
     );
     final songs =
-        (((jsonDecode(search) as Map<String, dynamic>)["result"] as Map?)?["songs"]
-                as List?) ??
-            const <dynamic>[];
+        (((jsonDecode(search) as Map<String, dynamic>)["result"]
+                as Map?)?["songs"]
+            as List?) ??
+        const <dynamic>[];
     for (final song in songs.take(3)) {
       final id = song is Map ? song["id"] : null;
       if (id == null) continue;
@@ -147,9 +163,10 @@ Future<List<_Candidate>> _netease(String title, String artist) async {
           headers: headers,
         );
         final lrc =
-            (((jsonDecode(body) as Map<String, dynamic>)["lrc"] as Map?)?["lyric"]
-                    as String?) ??
-                "";
+            (((jsonDecode(body) as Map<String, dynamic>)["lrc"]
+                    as Map?)?["lyric"]
+                as String?) ??
+            "";
         if (lrc.trim().isNotEmpty) {
           final name = song["name"] ?? "";
           out.add(_Candidate(lrc, "网易云音乐 · $name"));
@@ -163,17 +180,18 @@ Future<List<_Candidate>> _netease(String title, String artist) async {
 Future<List<_Candidate>> _qq(String title, String artist) async {
   final out = <_Candidate>[];
   final query = "$title $artist".trim();
-  final headers = <String, String>{
-    "Referer": "https://y.qq.com/",
-  };
+  final headers = <String, String>{"Referer": "https://y.qq.com/"};
   try {
     final search = await _get(
       "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?${Uri(queryParameters: <String, String>{"w": query, "format": "json", "n": "6", "p": "1"}).query}",
       headers: headers,
     );
-    final songs = ((((jsonDecode(search) as Map<String, dynamic>)["data"] as Map?)?["song"]
-                as Map?)?["list"] as List?) ??
-            const <dynamic>[];
+    final songs =
+        ((((jsonDecode(search) as Map<String, dynamic>)["data"]
+                    as Map?)?["song"]
+                as Map?)?["list"]
+            as List?) ??
+        const <dynamic>[];
     for (final song in songs.take(2)) {
       final mid = song is Map ? song["songmid"] : null;
       if (mid == null) continue;
@@ -182,7 +200,8 @@ Future<List<_Candidate>> _qq(String title, String artist) async {
           "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?${Uri(queryParameters: <String, String>{"songmid": mid.toString(), "format": "json", "nobase64": "1"}).query}",
           headers: headers,
         );
-        var lrc = ((jsonDecode(body) as Map<String, dynamic>)["lyric"] ?? "").toString();
+        var lrc = ((jsonDecode(body) as Map<String, dynamic>)["lyric"] ?? "")
+            .toString();
         if (lrc.isEmpty || lrc == "{}") continue;
         final name = song["songname"] ?? "";
         out.add(_Candidate(lrc, "QQ 音乐 · $name"));
@@ -198,8 +217,7 @@ bool _isPlaceholder(String text) {
 }
 
 LyricResult _best(List<_Candidate> candidates) {
-  final usable =
-      candidates.where((c) => !_isPlaceholder(c.text)).toList();
+  final usable = candidates.where((c) => !_isPlaceholder(c.text)).toList();
   final timed = usable.where((c) => _hasTimestamps(c.text)).toList();
   final chosen = timed.isNotEmpty
       ? timed.first
@@ -244,10 +262,7 @@ Future<LyricResult> fetchResolvedLyrics(
           for (final k in <String>["lyrics", "w", "LYRICS"]) {
             final raw = item[k]?.toString() ?? "";
             if (raw.trim().isNotEmpty) {
-              final result = LyricResult(
-                parseLrc(raw),
-                "LMS 内嵌歌词",
-              );
+              final result = LyricResult(parseLrc(raw), "LMS 内嵌歌词");
               _lyricCache[key] = result;
               return result;
             }
@@ -268,7 +283,10 @@ Future<LyricResult> fetchResolvedLyrics(
     if (mai != null) {
       final raw = _stripHtml((mai["result"]?["lyrics"] ?? "").toString());
       if (raw.isNotEmpty && !raw.startsWith("I'm sorry")) {
-        final result = LyricResult(parseLrc(raw), "LMS · Music & Artist Information");
+        final result = LyricResult(
+          parseLrc(raw),
+          "LMS · Music & Artist Information",
+        );
         _lyricCache[key] = result;
         return result;
       }

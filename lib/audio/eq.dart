@@ -50,32 +50,31 @@ class EqBand {
   final double gainDb;
 
   EqBand copyWith({double? frequency, double? q, double? gainDb}) => EqBand(
-        frequency: frequency ?? this.frequency,
-        q: q ?? this.q,
-        gainDb: gainDb ?? this.gainDb,
-      );
+    frequency: frequency ?? this.frequency,
+    q: q ?? this.q,
+    gainDb: gainDb ?? this.gainDb,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        "frequency": frequency,
-        "q": q,
-        "gainDb": gainDb,
-      };
+    "frequency": frequency,
+    "q": q,
+    "gainDb": gainDb,
+  };
 
   static EqBand fromJson(Map<String, dynamic> m, int index) => EqBand(
-        frequency: _readDouble(m["frequency"], eqBandFrequencies[index])
-            .clamp(10, 24000)
-            .toDouble(),
-        q: _readDouble(m["q"], 1.0).clamp(0.1, 20).toDouble(),
-        gainDb: _readDouble(m["gainDb"], 0)
-            .clamp(-eqMaxDb, eqMaxDb)
-            .toDouble(),
-      );
+    frequency: _readDouble(
+      m["frequency"],
+      eqBandFrequencies[index],
+    ).clamp(10, 24000).toDouble(),
+    q: _readDouble(m["q"], 1.0).clamp(0.1, 20).toDouble(),
+    gainDb: _readDouble(m["gainDb"], 0).clamp(-eqMaxDb, eqMaxDb).toDouble(),
+  );
 }
 
 List<EqBand> flatEqBands() => <EqBand>[
-      for (var i = 0; i < eqBandCount; i++)
-        EqBand(frequency: eqBandFrequencies[i], q: 1.0, gainDb: 0),
-    ];
+  for (var i = 0; i < eqBandCount; i++)
+    EqBand(frequency: eqBandFrequencies[i], q: 1.0, gainDb: 0),
+];
 
 class EqPreset {
   const EqPreset({
@@ -89,13 +88,9 @@ class EqPreset {
   final bool builtin;
 
   List<EqBand> bands() => <EqBand>[
-        for (var i = 0; i < eqBandCount; i++)
-          EqBand(
-            frequency: eqBandFrequencies[i],
-            q: 1.0,
-            gainDb: gains[i],
-          ),
-      ];
+    for (var i = 0; i < eqBandCount; i++)
+      EqBand(frequency: eqBandFrequencies[i], q: 1.0, gainDb: gains[i]),
+  ];
 }
 
 const List<EqPreset> builtinEqPresets = <EqPreset>[
@@ -179,5 +174,6 @@ List<Map<String, dynamic>> eqBandsToJson(List<EqBand> bands) =>
     <Map<String, dynamic>>[for (final band in bands) band.toJson()];
 
 /// dB values converted to the linear amplitude gains SoLoud expects.
-List<double> eqLinearGains(List<EqBand> bands) =>
-    <double>[for (final band in bands) dbToLinearGain(band.gainDb)];
+List<double> eqLinearGains(List<EqBand> bands) => <double>[
+  for (final band in bands) dbToLinearGain(band.gainDb),
+];

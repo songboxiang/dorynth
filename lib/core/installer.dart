@@ -1,7 +1,9 @@
+import "dart:async";
 import "dart:convert";
 import "dart:io";
 
 import "../squeezelite/core_runner.dart";
+import "atomic_io.dart";
 import "updates.dart";
 
 /// 升级的两条可替换轨道。LMS / Navidrome 只能提示手动升级。
@@ -137,9 +139,8 @@ String? parseInfoPlistVersion(String text) {
 
 /// `Squeezelite 2.0.0-1610, Copyright ...` → version / revision。
 Map<String, dynamic>? parseSqueezeliteVersion(String output) {
-  final m = RegExp(
-    r"Squeezelite\s+(\d+\.\d+(?:\.\d+)?)[.\-rR](\d+)",
-  ).firstMatch(output);
+  final m = RegExp(r"Squeezelite\s+(\d+\.\d+(?:\.\d+)?)[.\-rR](\d+)")
+      .firstMatch(output);
   if (m == null) return null;
   return <String, dynamic>{
     "version": m.group(1),
@@ -204,7 +205,13 @@ class UpdateInstaller {
     String? log,
   }) async {
     if (log != null) _log(log);
-    final r = await Process.run(exe, args);
+    ProcessResult r;
+    try {
+      r = await Process.run(exe, args).timeout(const Duration(seconds: 45));
+    } on TimeoutException {
+      _log("$exe 超时（45 秒）");
+      return ProcessResult(-1, -1, "", "timeout");
+    }
     if (r.exitCode != 0) {
       final err = r.stderr.toString().trim();
       _log(
@@ -268,9 +275,7 @@ class UpdateInstaller {
       sha256: sha256,
       notes: notes,
     );
-    await File(
-      "$dir/backup.json",
-    ).writeAsString("${jsonEncode(rec.toJson())}\n");
+    await writeStringAtomic("$dir/backup.json", "${jsonEncode(rec.toJson())}\n");
   }
 
   List<BackupRecord> listBackups(UpdateTrack track) {
@@ -706,7 +711,8 @@ class UpdateInstaller {
       }
       await _run("chmod", ["755", coreTarget]);
       await _stripQuarantine(coreTarget);
-      await File(manifestPath).writeAsString(
+      await writeStringAtomic(
+        manifestPath,
         "${jsonEncode(<String, dynamic>{"version": version, "revision": revision, "binarySha256": finalSha, "binarySize": File(coreTarget).lengthSync(), "signedAfterAdhoc": strictSigning, "installedAt": DateTime.now().toUtc().toIso8601String(), "source": verification.path})}\n",
       );
 

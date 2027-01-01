@@ -85,7 +85,7 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
       hint: Text(tr("选择备份版本")),
       isExpanded: true,
       dropdownColor: DorynthColors.surface,
-      style: const TextStyle(fontSize: 12, color: DorynthColors.text),
+      style: TextStyle(fontSize: 12, color: DorynthColors.text),
       items: backups.map((b) {
         final when = b.createdAt.length >= 19
             ? b.createdAt.substring(0, 19).replaceFirst("T", " ")
@@ -94,7 +94,7 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
           value: b.id,
           child: Text(
             "${b.version} · $when",
-            style: const TextStyle(fontSize: 12, color: DorynthColors.text),
+            style: TextStyle(fontSize: 12, color: DorynthColors.text),
           ),
         );
       }).toList(),
@@ -108,9 +108,8 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
     final m = RegExp(r"(.*\.app)/Contents/MacOS/[^/]+$").firstMatch(exe);
     if (m != null) {
       try {
-        final plist = File(
-          "${m.group(1)}/Contents/Info.plist",
-        ).readAsStringSync();
+        final plist = File("${m.group(1)}/Contents/Info.plist")
+            .readAsStringSync();
         final v = RegExp(
           r"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>",
         ).firstMatch(plist)?.group(1);
@@ -139,10 +138,10 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
       final status = v == null
           ? tr("检查失败：未解析到版本")
           : cmp! > 0
-              ? tr("发现新版本 {0}", [v])
-              : cmp == 0
-                  ? tr("已是最新版本")
-                  : tr("远端版本 {0} 落后于本地 {1}（Release 未同步）", [v, _appCurrent]);
+          ? tr("发现新版本 {0}", [v])
+          : cmp == 0
+          ? tr("已是最新版本")
+          : tr("远端版本 {0} 落后于本地 {1}（Release 未同步）", [v, _appCurrent]);
       final stamp = DateTime.now().toLocal().toString().substring(11, 19);
       setState(() {
         _appLatest = v ?? tr("未知");
@@ -371,13 +370,13 @@ extension _DorynthHomeUpgradeMethods on _DorynthHomeState {
 /// - 支持项目：赞助/购买链接的占位，Sponsors 开通后改 [kSupportUrl] 一处即可。
 class DorynthSupportLinks {
   static const vote = "https://github.com/songboxiang/dorynth/issues/1";
-  static const feedback = "https://github.com/songboxiang/dorynth/issues/new/choose";
+  static const feedback =
+      "https://github.com/songboxiang/dorynth/issues/new/choose";
   static const repository = "https://github.com/songboxiang/dorynth";
 
   /// 默认指向仓库 README 的支持章节。申请到 GitHub Sponsors 后，把这里
   /// 改成 https://github.com/sponsors/songboxiang 即可，无需改其它代码。
-  static const kSupportUrl =
-      "https://github.com/songboxiang/dorynth#支持项目";
+  static const kSupportUrl = "https://github.com/songboxiang/dorynth#支持项目";
 }
 
 extension _DorynthHomeSupportMethods on _DorynthHomeState {
@@ -396,32 +395,41 @@ extension _DorynthHomeSupportMethods on _DorynthHomeState {
   /// 关于页底部的"支持与反馈"入口：投票、反馈、支持项目。
   /// 克制呈现，只在关于页内，不做 app 内弹窗、不打断使用。
   List<Widget> _supportWidgets() {
-    final row = TextStyle(fontSize: 12, height: 1.5, color: DorynthColors.text2);
+    final row = TextStyle(
+      fontSize: 12,
+      height: 1.5,
+      color: DorynthColors.text2,
+    );
     Widget link(IconData icon, String label, String url) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: InkWell(
-            onTap: () => unawaited(_openSupportLink(url)),
-            child: Row(
-              children: <Widget>[
-                Icon(icon, size: 15, color: DorynthColors.primary),
-                const SizedBox(width: 8),
-                Expanded(child: Text(tr(label), style: row)),
-                const Icon(Icons.open_in_new, size: 13, color: DorynthColors.text3),
-              ],
-            ),
-          ),
-        );
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: InkWell(
+        onTap: () => unawaited(_openSupportLink(url)),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 15, color: DorynthColors.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(tr(label), style: row)),
+            Icon(Icons.open_in_new, size: 13, color: DorynthColors.text3),
+          ],
+        ),
+      ),
+    );
     return <Widget>[
       Divider(height: 28),
       Text(tr("支持与反馈"), style: DorynthType.displayOf(15)),
       const SizedBox(height: 6),
-      Text(
-        tr("Dorynth 现有功能永久免费。我们正在通过投票决定下一个 Pro 功能，欢迎参与。"),
-        style: row,
-      ),
+      Text(tr("Dorynth 现有功能永久免费。我们正在通过投票决定下一个 Pro 功能，欢迎参与。"), style: row),
       const SizedBox(height: 10),
-      link(Icons.how_to_vote_outlined, "投票：下一个 Pro 功能", DorynthSupportLinks.vote),
-      link(Icons.bug_report_outlined, "反馈问题 / 提需求", DorynthSupportLinks.feedback),
+      link(
+        Icons.how_to_vote_outlined,
+        "投票：下一个 Pro 功能",
+        DorynthSupportLinks.vote,
+      ),
+      link(
+        Icons.bug_report_outlined,
+        "反馈问题 / 提需求",
+        DorynthSupportLinks.feedback,
+      ),
       link(Icons.favorite_border, "支持项目", DorynthSupportLinks.kSupportUrl),
       const Divider(height: 28),
     ];

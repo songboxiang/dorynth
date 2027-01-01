@@ -98,11 +98,7 @@ class CoreRunner {
 
   /// The exact MAC handed to -m. The shm name is derived from it, so the
   /// reader and the core must resolve it identically.
-  static String resolveMac(
-    String? explicit, {
-    String? hostname,
-    String? user,
-  }) {
+  static String resolveMac(String? explicit, {String? hostname, String? user}) {
     if (explicit != null && explicit.trim().isNotEmpty) return explicit.trim();
     return macFromSeed(
       "dorynth:${hostname ?? Platform.localHostname}:${user ?? Platform.environment["USER"] ?? ""}",
@@ -179,7 +175,10 @@ class CoreRunner {
   /// 可执行文件正是本 app 用户目录核心的进程，不影响系统里的其他 squeezelite。
   Future<void> _cleanupStaleCores(String corePath) async {
     try {
-      final r = await Process.run("ps", ["-ax", "-o", "pid=,command="]);
+      final r = await Process.run(
+        "ps",
+        ["-ax", "-o", "pid=,command="],
+      ).timeout(const Duration(seconds: 5));
       if (r.exitCode != 0) return;
       for (final line in r.stdout.toString().split("\n")) {
         if (!line.contains(corePath)) continue;
@@ -230,8 +229,11 @@ class CoreRunner {
         .listen((line) => _log("[core:err] $line"));
 
     p.exitCode.then((code) {
-      if (!_stopping) _log("核心意外退出，exitCode=$code");
+      // Ignore the exit of a superseded process: a new start() may already
+      // have published its own `_process`, which this handler must not clear.
+      if (!identical(_process, p)) return;
       _process = null;
+      if (!_stopping) _log("核心意外退出，exitCode=$code");
     });
     return p;
   }
@@ -250,8 +252,10 @@ class CoreRunner {
         return -1;
       },
     );
-    _process = null;
-    _stopping = false;
+    if (identical(_process, p) || _process == null) {
+      _process = null;
+      _stopping = false;
+    }
   }
 
   void _log(String line) => onLog?.call(line);

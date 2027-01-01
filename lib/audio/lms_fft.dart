@@ -5,8 +5,9 @@ import "dart:typed_data";
 ///
 /// Input is mono samples (already downmixed from the 16-bit stereo ring).
 /// Uses the same Blackman window as SoLoud's analyzer so both libraries
-/// resolve the same frequency bins. Output is normalized magnitudes;
-/// [fftToBars] in audio/quality.dart turns them into 32 display bars.
+/// resolve the same frequency bins. Output is amplitude-normalized magnitudes
+/// (2 * |X| / N, i.e. +6 dB over SoLoud's |X| / N); the caller halves it with
+/// [fftMagnitudesToNormalized] before folding into 32 display bars.
 
 // The window coefficients are constant for a given length. Recomputing two
 // cos() calls per sample at 12ms intervals burned ~340k trig ops/sec on the
@@ -23,7 +24,8 @@ Float64List _blackmanWindow(int n) {
   final denom = n - 1;
   final w = Float64List(n);
   for (var i = 0; i < n; i++) {
-    w[i] = a0 -
+    w[i] =
+        a0 -
         a1 * math.cos(2 * math.pi * i / denom) +
         a2 * math.cos(4 * math.pi * i / denom);
   }

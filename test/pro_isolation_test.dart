@@ -4,16 +4,17 @@ import "package:flutter_test/flutter_test.dart";
 import "package:dorynth/pro/contracts.dart";
 
 class _StubLicense implements LicenseProvider {
-  const _StubLicense({this.active = false, this.allowed = const <ProFeature>{}});
+  const _StubLicense({
+    this.active = false,
+    this.allowed = const <ProFeature>{},
+  });
 
   final bool active;
   final Set<ProFeature> allowed;
 
   @override
-  LicenseStatus status() => LicenseStatus(
-        active: active,
-        plan: active ? "pro" : "community",
-      );
+  LicenseStatus status() =>
+      LicenseStatus(active: active, plan: active ? "pro" : "community");
 
   @override
   bool allows(ProFeature feature) => active && allowed.contains(feature);
@@ -51,10 +52,7 @@ void main() {
         allowed: <ProFeature>{ProFeature.advancedDsp},
       ),
       bindings: const <ProFeatureBinding>[
-        ProFeatureBinding(
-          feature: ProFeature.advancedDsp,
-          dsp: _StubDsp(),
-        ),
+        ProFeatureBinding(feature: ProFeature.advancedDsp, dsp: _StubDsp()),
       ],
     );
     expect(ProRegistry.isAvailable(ProFeature.advancedDsp), isTrue);
@@ -63,10 +61,7 @@ void main() {
     ProRegistry.install(
       license: const _StubLicense(active: false),
       bindings: const <ProFeatureBinding>[
-        ProFeatureBinding(
-          feature: ProFeature.advancedDsp,
-          dsp: _StubDsp(),
-        ),
+        ProFeatureBinding(feature: ProFeature.advancedDsp, dsp: _StubDsp()),
       ],
     );
     expect(ProRegistry.isAvailable(ProFeature.advancedDsp), isFalse);
@@ -97,7 +92,9 @@ void main() {
 
   group("意愿收集入口（验证用户与付费意愿，不锁功能）", () {
     test("关于页挂载支持与反馈入口", () {
-      final main = File("lib/main.dart").readAsStringSync();
+      final main =
+          File("lib/main.dart").readAsStringSync() +
+          File("lib/home_settings.dart").readAsStringSync();
       final up = File("lib/home_upgrade.dart").readAsStringSync();
       expect(main, contains("..._supportWidgets(),"));
       expect(up, contains("List<Widget> _supportWidgets()"));
@@ -116,8 +113,13 @@ void main() {
       final up = File("lib/home_upgrade.dart").readAsStringSync();
       expect(up, contains('Process.run("open"'));
       // 支持入口里不出现 ProRegistry 守卫，不改变任何播放/DSP 行为。
-      expect(up.split("class DorynthSupportLinks").last.contains("ProRegistry.isAvailable"),
-          isFalse);
+      expect(
+        up
+            .split("class DorynthSupportLinks")
+            .last
+            .contains("ProRegistry.isAvailable"),
+        isFalse,
+      );
     });
 
     test("README 与发布说明包含支持与征集段落", () {

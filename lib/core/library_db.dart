@@ -172,6 +172,10 @@ class LibraryDb {
           version: libraryDbSchemaVersion,
           onConfigure: (d) async {
             await d.execute("PRAGMA foreign_keys = ON");
+            // Scan and UI reads run concurrently; WAL plus a busy timeout
+            // prevents spurious SQLITE_BUSY failures during incremental syncs.
+            await d.execute("PRAGMA journal_mode = WAL");
+            await d.execute("PRAGMA busy_timeout = 5000");
           },
           onCreate: _createSchema,
           // v1 -> v2 adds the local_files incremental scan index without
@@ -194,6 +198,11 @@ class LibraryDb {
         path,
         options: OpenDatabaseOptions(
           version: libraryDbSchemaVersion,
+          onConfigure: (d) async {
+            await d.execute("PRAGMA foreign_keys = ON");
+            await d.execute("PRAGMA journal_mode = WAL");
+            await d.execute("PRAGMA busy_timeout = 5000");
+          },
           onCreate: _createSchema,
         ),
       );
@@ -295,13 +304,29 @@ class LibraryDb {
     final now = DateTime.now().millisecondsSinceEpoch;
     await db.transaction((txn) async {
       final batch = txn.batch();
-      batch.delete("albums", where: "server_id = ?", whereArgs: <Object>[serverId]);
-      batch.delete("songs", where: "server_id = ?", whereArgs: <Object>[serverId]);
+      batch.delete(
+        "albums",
+        where: "server_id = ?",
+        whereArgs: <Object>[serverId],
+      );
+      batch.delete(
+        "songs",
+        where: "server_id = ?",
+        whereArgs: <Object>[serverId],
+      );
       if (!keepArtists) {
-        batch.delete("artists", where: "server_id = ?", whereArgs: <Object>[serverId]);
+        batch.delete(
+          "artists",
+          where: "server_id = ?",
+          whereArgs: <Object>[serverId],
+        );
       }
       if (!keepGenres) {
-        batch.delete("genres", where: "server_id = ?", whereArgs: <Object>[serverId]);
+        batch.delete(
+          "genres",
+          where: "server_id = ?",
+          whereArgs: <Object>[serverId],
+        );
       }
       for (final album in albums) {
         final id = (album["id"] ?? "").toString();
@@ -341,17 +366,13 @@ class LibraryDb {
           "data": jsonEncode(genre),
         });
       }
-      batch.insert(
-        "sync_meta",
-        <String, Object?>{
-          "server_id": serverId,
-          "scan_token": scanToken,
-          "last_sync_ms": lastSyncMs ?? now,
-          "album_count": albumIds?.length ?? albums.length,
-          "song_count": songIds?.length ?? songs.length,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert("sync_meta", <String, Object?>{
+        "server_id": serverId,
+        "scan_token": scanToken,
+        "last_sync_ms": lastSyncMs ?? now,
+        "album_count": albumIds?.length ?? albums.length,
+        "song_count": songIds?.length ?? songs.length,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
       await batch.commit(noResult: true);
     });
   }
@@ -372,16 +393,12 @@ class LibraryDb {
       for (final album in albums) {
         final id = (album["id"] ?? "").toString();
         if (id.isEmpty) continue;
-        batch.insert(
-          "albums",
-          <String, Object?>{
-            "server_id": serverId,
-            "id": id,
-            "data": jsonEncode(album),
-            "updated_ms": now,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert("albums", <String, Object?>{
+          "server_id": serverId,
+          "id": id,
+          "data": jsonEncode(album),
+          "updated_ms": now,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       if (keepIds != null) {
         final existing = await txn.query(
@@ -402,20 +419,14 @@ class LibraryDb {
         }
       }
       final state = await _readState(txn, serverId);
-      final count = keepIds?.length ??
-          state?.albumCount ??
-          albums.length;
-      batch.insert(
-        "sync_meta",
-        <String, Object?>{
-          "server_id": serverId,
-          "scan_token": scanToken ?? state?.scanToken ?? "",
-          "last_sync_ms": lastSyncMs ?? now,
-          "album_count": count,
-          "song_count": state?.songCount ?? 0,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final count = keepIds?.length ?? state?.albumCount ?? albums.length;
+      batch.insert("sync_meta", <String, Object?>{
+        "server_id": serverId,
+        "scan_token": scanToken ?? state?.scanToken ?? "",
+        "last_sync_ms": lastSyncMs ?? now,
+        "album_count": count,
+        "song_count": state?.songCount ?? 0,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
       await batch.commit(noResult: true);
     });
     return albums.length;
@@ -432,12 +443,30 @@ class LibraryDb {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return LibrarySyncState.fromRow(rows.first);
+    try {
+      return LibrarySyncState.fromRow(rows.first);
+    } catch (_) {
+      // A malformed sync row must not break library loading.
+      return null;
+    }
   }
 
   Future<LibrarySyncState?> syncState(String serverId) async {
     final db = await _database();
     return _readState(db, serverId);
+  }
+
+  /// Decode snapshot rows one by one; a single corrupt row is skipped instead
+  /// of failing the whole library read.
+  List<Map<String, dynamic>> _decodeRows(List<Map<String, Object?>> rows) {
+    final out = <Map<String, dynamic>>[];
+    for (final r in rows) {
+      try {
+        final decoded = jsonDecode((r["data"] ?? "{}").toString());
+        if (decoded is Map<String, dynamic>) out.add(decoded);
+      } catch (_) {}
+    }
+    return out;
   }
 
   Future<List<Map<String, dynamic>>> readAlbums(String serverId) async {
@@ -449,9 +478,7 @@ class LibraryDb {
       whereArgs: <Object>[serverId],
       orderBy: "ROWID ASC",
     );
-    return rows
-        .map((r) => jsonDecode((r["data"] ?? "{}").toString()) as Map<String, dynamic>)
-        .toList();
+    return _decodeRows(rows);
   }
 
   Future<List<Map<String, dynamic>>> readSongs(
@@ -470,9 +497,7 @@ class LibraryDb {
           : <Object>[serverId, albumId],
       orderBy: "ROWID ASC",
     );
-    return rows
-        .map((r) => jsonDecode((r["data"] ?? "{}").toString()) as Map<String, dynamic>)
-        .toList();
+    return _decodeRows(rows);
   }
 
   Future<List<Map<String, dynamic>>> readArtists(String serverId) async {
@@ -484,9 +509,7 @@ class LibraryDb {
       whereArgs: <Object>[serverId],
       orderBy: "ROWID ASC",
     );
-    return rows
-        .map((r) => jsonDecode((r["data"] ?? "{}").toString()) as Map<String, dynamic>)
-        .toList();
+    return _decodeRows(rows);
   }
 
   Future<List<Map<String, dynamic>>> readGenres(String serverId) async {
@@ -498,9 +521,7 @@ class LibraryDb {
       whereArgs: <Object>[serverId],
       orderBy: "ROWID ASC",
     );
-    return rows
-        .map((r) => jsonDecode((r["data"] ?? "{}").toString()) as Map<String, dynamic>)
-        .toList();
+    return _decodeRows(rows);
   }
 
   /// Metadata only. Does not touch audio or lyrics caches.
@@ -563,7 +584,11 @@ class LibraryDb {
       removed += await db.transaction((txn) async {
         final batch = txn.batch();
         for (final path in chunk) {
-          batch.delete("local_files", where: "path = ?", whereArgs: <Object>[path]);
+          batch.delete(
+            "local_files",
+            where: "path = ?",
+            whereArgs: <Object>[path],
+          );
         }
         await batch.commit(noResult: true);
         return chunk.length;
@@ -628,20 +653,20 @@ class LocalFileRecord {
       mtimeMs == otherMtimeMs && size == otherSize;
 
   Map<String, Object?> toMap() => <String, Object?>{
-        "path": path,
-        "root_id": rootId,
-        "mtime_ms": mtimeMs,
-        "size": size,
-        "scanned_ms": scannedMs,
-      };
+    "path": path,
+    "root_id": rootId,
+    "mtime_ms": mtimeMs,
+    "size": size,
+    "scanned_ms": scannedMs,
+  };
 
   static LocalFileRecord fromRow(Map<String, dynamic> row) => LocalFileRecord(
-        path: (row["path"] ?? "").toString(),
-        rootId: (row["root_id"] ?? "").toString(),
-        mtimeMs: int.tryParse((row["mtime_ms"] ?? 0).toString()) ?? 0,
-        size: int.tryParse((row["size"] ?? 0).toString()) ?? 0,
-        scannedMs: int.tryParse((row["scanned_ms"] ?? 0).toString()) ?? 0,
-      );
+    path: (row["path"] ?? "").toString(),
+    rootId: (row["root_id"] ?? "").toString(),
+    mtimeMs: int.tryParse((row["mtime_ms"] ?? 0).toString()) ?? 0,
+    size: int.tryParse((row["size"] ?? 0).toString()) ?? 0,
+    scannedMs: int.tryParse((row["scanned_ms"] ?? 0).toString()) ?? 0,
+  );
 }
 
 final LibraryDb libraryDb = LibraryDb();
